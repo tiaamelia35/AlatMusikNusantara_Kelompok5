@@ -1,3 +1,4 @@
+import 'package:alat_musik_nusantara/screens/detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
 import 'theme/nada_theme.dart';
@@ -15,7 +16,7 @@ class NadaNusantaraApp extends StatelessWidget {
       title: 'Nada Nusantara',
       debugShowCheckedModeBanner: false,
       theme: NadaTheme.light(),
-      home: const HomeScreen(),
+      home: const DetailScreen(),
     );
   }
 }
