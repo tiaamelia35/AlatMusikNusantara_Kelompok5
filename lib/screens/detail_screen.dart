@@ -1,6 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
+import '../data/dummy_data.dart';
+import '../models/instrument_model.dart';
 
 const Color primaryGreen = Color(0xFF176B48);
 const Color darkGreen = Color(0xFF104C37);
@@ -11,7 +12,14 @@ const Color textGrey = Color(0xFF78827C);
 const Color lightPurple = Color(0xFFF0F1FC);
 
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key});
+  final InstrumentModel? instrument;
+  final VoidCallback? onFavoriteChanged;
+
+  const DetailScreen({
+    super.key,
+    this.instrument,
+    this.onFavoriteChanged,
+  });
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -19,6 +27,7 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends State<DetailScreen> {
   late final AudioPlayer audioPlayer;
+  late InstrumentModel _item;
 
   bool isPlaying = false;
   bool isAudioReady = false;
@@ -31,19 +40,21 @@ class _DetailScreenState extends State<DetailScreen> {
 
   final TextEditingController noteController = TextEditingController();
 
-  final List<String> notes = [
-    'Perlu konfirmasi jumlah dawai standar pada Sasando gong (biasanya 7-11 senar) vs Sasando biola (30-32 senar) untuk tugas etnomusikologi bab 3.',
-  ];
-
   @override
   void initState() {
     super.initState();
+
+    // Ambil instrumen yang dikirim, atau default ke Sasando jika kosong
+    _item = widget.instrument ??
+        DummyData.instruments.firstWhere(
+              (e) => e.name == 'Sasando',
+          orElse: () => DummyData.instruments.first,
+        );
 
     audioPlayer = AudioPlayer();
 
     audioPlayer.onDurationChanged.listen((duration) {
       if (!mounted) return;
-
       setState(() {
         audioDuration = duration;
       });
@@ -51,7 +62,6 @@ class _DetailScreenState extends State<DetailScreen> {
 
     audioPlayer.onPositionChanged.listen((position) {
       if (!mounted) return;
-
       setState(() {
         audioPosition = position;
       });
@@ -59,7 +69,6 @@ class _DetailScreenState extends State<DetailScreen> {
 
     audioPlayer.onPlayerStateChanged.listen((state) {
       if (!mounted) return;
-
       setState(() {
         isPlaying = state == PlayerState.playing;
       });
@@ -67,7 +76,6 @@ class _DetailScreenState extends State<DetailScreen> {
 
     audioPlayer.onPlayerComplete.listen((_) {
       if (!mounted) return;
-
       setState(() {
         isPlaying = false;
         audioPosition = Duration.zero;
@@ -78,11 +86,21 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Future<void> _prepareAudio() async {
+    if (_item.audioUrl.isEmpty) {
+      setState(() {
+        isAudioReady = false;
+        audioError = 'Audio belum tersedia';
+      });
+      return;
+    }
+
     try {
-      debugPrint('Mencoba memuat audio Sasando...');
+      final path = _item.audioUrl.startsWith('assets/')
+          ? _item.audioUrl.replaceFirst('assets/', '')
+          : _item.audioUrl;
 
       await audioPlayer.setSource(
-        AssetSource('audio/sasando.mp3'),
+        AssetSource(path),
       );
 
       if (!mounted) return;
@@ -91,17 +109,12 @@ class _DetailScreenState extends State<DetailScreen> {
         isAudioReady = true;
         audioError = null;
       });
-
-      debugPrint('Audio berhasil dimuat!');
-    } catch (e, stackTrace) {
-      debugPrint('GAGAL MEMUAT AUDIO: $e');
-      debugPrint('DETAIL ERROR: $stackTrace');
-
+    } catch (e) {
       if (!mounted) return;
 
       setState(() {
         isAudioReady = false;
-        audioError = e.toString();
+        audioError = 'Gagal memuat audio ${_item.name}';
       });
     }
   }
@@ -125,6 +138,25 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
+  void _toggleFavorite() {
+    setState(() {
+      _item.isFavorite = !_item.isFavorite;
+    });
+    widget.onFavoriteChanged?.call();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _item.isFavorite
+              ? '${_item.name} ditambahkan ke Favorit'
+              : '${_item.name} dihapus dari Favorit',
+        ),
+        backgroundColor: darkGreen,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   String _formatDuration(Duration duration) {
     final minutes = duration.inMinutes
         .remainder(60)
@@ -137,6 +169,15 @@ class _DetailScreenState extends State<DetailScreen> {
         .padLeft(2, '0');
 
     return '$minutes:$seconds';
+  }
+
+  String _getOrganologySubtitle(String category) {
+    final lower = category.toLowerCase();
+    if (lower.contains('kordofon')) return 'Kordofon';
+    if (lower.contains('idiofon')) return 'Idiofon';
+    if (lower.contains('membranofon')) return 'Membranofon';
+    if (lower.contains('aerofon')) return 'Aerofon';
+    return category;
   }
 
   @override
@@ -161,9 +202,9 @@ class _DetailScreenState extends State<DetailScreen> {
             color: textDark,
           ),
         ),
-        title: const Text(
-          'Detail...',
-          style: TextStyle(
+        title: Text(
+          _item.name,
+          style: const TextStyle(
             color: textDark,
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -172,7 +213,14 @@ class _DetailScreenState extends State<DetailScreen> {
         centerTitle: true,
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Tautan informasi ${_item.name} disalin'),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            },
             icon: const Icon(
               Icons.share_outlined,
               color: textDark,
@@ -196,45 +244,33 @@ class _DetailScreenState extends State<DetailScreen> {
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
         children: [
           _buildVerification(),
-
           const SizedBox(height: 15),
-
           _buildHero(),
-
           const SizedBox(height: 18),
-
           _buildAudioPlayer(),
-
           const SizedBox(height: 17),
-
           _buildQuickInfo(),
-
           const SizedBox(height: 23),
-
           _buildDescription(),
-
-          const SizedBox(height: 20),
-
-          _buildMaterials(),
-
-          const SizedBox(height: 16),
-
-          _buildSoundCharacteristics(),
-
-          const SizedBox(height: 15),
-
-          _buildHowToPlay(),
-
-          const SizedBox(height: 15),
-
-          _buildCulturalFunction(),
-
+          if (_item.materials.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _buildMaterials(),
+          ],
+          if (_item.soundCharacteristics.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _buildSoundCharacteristics(),
+          ],
+          if (_item.howToPlay.isNotEmpty) ...[
+            const SizedBox(height: 15),
+            _buildHowToPlay(),
+          ],
+          if (_item.culturalFunctions.isNotEmpty) ...[
+            const SizedBox(height: 15),
+            _buildCulturalFunction(),
+          ],
           const SizedBox(height: 18),
-
           _buildCraftGallery(),
-
           const SizedBox(height: 22),
-
           _buildNotes(),
         ],
       ),
@@ -242,7 +278,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // VERIFICATION HEADER
-
   Widget _buildVerification() {
     return Row(
       children: [
@@ -283,15 +318,19 @@ class _DetailScreenState extends State<DetailScreen> {
           ),
         ),
         Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFFE8EDF7),
+          decoration: BoxDecoration(
+            color: _item.isFavorite
+                ? const Color(0xFFFFDAD6).withValues(alpha: 0.65)
+                : const Color(0xFFE8EDF7),
             shape: BoxShape.circle,
           ),
           child: IconButton(
-            onPressed: () {},
-            icon: const Icon(
-              Icons.favorite,
-              color: Color(0xFF775322),
+            onPressed: _toggleFavorite,
+            icon: Icon(
+              _item.isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: _item.isFavorite
+                  ? const Color(0xFFBA1A1A)
+                  : const Color(0xFF775322),
               size: 19,
             ),
             constraints: const BoxConstraints(
@@ -306,7 +345,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // HERO IMAGE
-
   Widget _buildHero() {
     return ClipRRect(
       borderRadius: BorderRadius.circular(15),
@@ -315,8 +353,8 @@ class _DetailScreenState extends State<DetailScreen> {
           SizedBox(
             width: double.infinity,
             height: 220,
-            child: Image.network(
-              'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee',
+            child: Image.asset(
+              _item.imageUrl,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
                 return Container(
@@ -337,9 +375,9 @@ class _DetailScreenState extends State<DetailScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withOpacity(0.28),
+                    Colors.black.withValues(alpha: 0.28),
                     Colors.transparent,
-                    Colors.black.withOpacity(0.78),
+                    Colors.black.withValues(alpha: 0.80),
                   ],
                 ),
               ),
@@ -353,7 +391,7 @@ class _DetailScreenState extends State<DetailScreen> {
               children: [
                 _heroTag(
                   Icons.location_on_outlined,
-                  'Pulau Rote, NTT',
+                  _item.province,
                 ),
                 const SizedBox(width: 6),
                 _heroTag(
@@ -363,7 +401,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ],
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 14,
             right: 14,
             bottom: 15,
@@ -371,17 +409,17 @@ class _DetailScreenState extends State<DetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'KORDOFON (PETIK) • Resonansi Daun Lontar',
-                  style: TextStyle(
+                  '${_item.category} • ${_item.subtitleTagline}',
+                  style: const TextStyle(
                     fontSize: 10,
                     color: Colors.white,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                SizedBox(height: 5),
+                const SizedBox(height: 5),
                 Text(
-                  'Sasando Rote',
-                  style: TextStyle(
+                  _item.name,
+                  style: const TextStyle(
                     fontSize: 23,
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
@@ -403,7 +441,7 @@ class _DetailScreenState extends State<DetailScreen> {
           vertical: 6,
         ),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.9),
+          color: Colors.white.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -433,7 +471,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // AUDIO PLAYER
-
   Widget _buildAudioPlayer() {
     final totalMilliseconds = audioDuration.inMilliseconds;
 
@@ -453,7 +490,7 @@ class _DetailScreenState extends State<DetailScreen> {
         borderRadius: BorderRadius.circular(13),
         boxShadow: [
           BoxShadow(
-            color: darkGreen.withOpacity(0.13),
+            color: darkGreen.withValues(alpha: 0.13),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -469,21 +506,25 @@ class _DetailScreenState extends State<DetailScreen> {
                 size: 21,
               ),
               const SizedBox(width: 9),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Dengarkan Suaranya',
-                      style: TextStyle(
+                      _item.audioTitle.isNotEmpty
+                          ? _item.audioTitle
+                          : 'Dengarkan Suaranya',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      'Cuplikan Akustik Asli Sasando NTT',
-                      style: TextStyle(
+                      _item.audioSubtitle.isNotEmpty
+                          ? _item.audioSubtitle
+                          : 'Cuplikan Akustik Asli ${_item.name}',
+                      style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 9,
                       ),
@@ -497,13 +538,13 @@ class _DetailScreenState extends State<DetailScreen> {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.16),
+                  color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   totalMilliseconds > 0
                       ? '${audioDuration.inSeconds} Detik'
-                      : 'Audio',
+                      : _item.duration,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 9,
@@ -512,9 +553,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ],
           ),
-
           const SizedBox(height: 14),
-
           Row(
             children: [
               InkWell(
@@ -538,17 +577,13 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(width: 13),
-
               Expanded(
                 child: Column(
                   children: [
                     Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment.spaceEvenly,
-                      crossAxisAlignment:
-                      CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: List.generate(25, (index) {
                         final heights = [
                           12, 18, 24, 14, 28,
@@ -558,31 +593,33 @@ class _DetailScreenState extends State<DetailScreen> {
                           34, 17, 26, 19, 28,
                         ];
 
+                        final progressRatio = totalMilliseconds > 0
+                            ? currentMilliseconds / totalMilliseconds
+                            : 0.0;
+                        final activeIndex = (progressRatio * 25).round();
+
                         return Container(
                           width: 3,
                           height: heights[index].toDouble(),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(
-                              index < 9 ? 1 : 0.6,
+                            color: Colors.white.withValues(
+                              alpha: index <= activeIndex && progressRatio > 0
+                                  ? 1.0
+                                  : 0.45,
                             ),
-                            borderRadius:
-                            BorderRadius.circular(5),
+                            borderRadius: BorderRadius.circular(5),
                           ),
                         );
                       }),
                     ),
-
                     const SizedBox(height: 5),
-
                     SliderTheme(
-                      data: SliderThemeData(
+                      data: const SliderThemeData(
                         trackHeight: 2,
-                        thumbShape:
-                        const RoundSliderThumbShape(
+                        thumbShape: RoundSliderThumbShape(
                           enabledThumbRadius: 5,
                         ),
-                        overlayShape:
-                        const RoundSliderOverlayShape(
+                        overlayShape: RoundSliderOverlayShape(
                           overlayRadius: 10,
                         ),
                       ),
@@ -614,10 +651,8 @@ class _DetailScreenState extends State<DetailScreen> {
                             : null,
                       ),
                     ),
-
                     Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           _formatDuration(audioPosition),
@@ -627,7 +662,9 @@ class _DetailScreenState extends State<DetailScreen> {
                           ),
                         ),
                         Text(
-                          _formatDuration(audioDuration),
+                          totalMilliseconds > 0
+                              ? _formatDuration(audioDuration)
+                              : _item.duration,
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 9,
@@ -640,9 +677,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ],
           ),
-
           const SizedBox(height: 9),
-
           Row(
             children: [
               const Icon(
@@ -686,7 +721,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // QUICK INFORMATION
-
   Widget _buildQuickInfo() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 13),
@@ -694,30 +728,30 @@ class _DetailScreenState extends State<DetailScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Expanded(
             child: _InfoItem(
               icon: Icons.library_music_outlined,
               title: 'Kategori',
-              value: 'Petik',
-              subtitle: 'Kordofon',
+              value: _item.organologyType,
+              subtitle: _getOrganologySubtitle(_item.category),
             ),
           ),
           Expanded(
             child: _InfoItem(
               icon: Icons.account_tree_outlined,
               title: 'Bahan Pokok',
-              value: 'Daun Lontar',
-              subtitle: '& Bambu',
+              value: _item.mainMaterial,
+              subtitle: _item.subMaterial,
             ),
           ),
           Expanded(
             child: _InfoItem(
               icon: Icons.location_city_outlined,
               title: 'Asal Daerah',
-              value: 'NTT',
-              subtitle: 'Pulau Rote',
+              value: _item.shortRegion,
+              subtitle: _item.province,
             ),
           ),
         ],
@@ -726,7 +760,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // DESCRIPTION AND HISTORY
-
   Widget _buildDescription() {
     return _whiteCard(
       child: Column(
@@ -737,88 +770,86 @@ class _DetailScreenState extends State<DetailScreen> {
             Icons.menu_book_rounded,
           ),
           const SizedBox(height: 11),
-          const Text(
-            'Sasando (berakar dari kata bahasa Rote '
-                '“Sasandu” yang berarti bergetar atau berbunyi) '
-                'adalah instrumen musik petik istimewa asli '
-                'Pulau Rote, Nusa Tenggara Timur. Instrumen ini '
-                'memiliki resonansi nada yang bersumber dari '
-                'anyaman daun pohon lontar (Haik) yang dibentuk '
-                'melingkar melengkung seperti kipas alami.',
-            style: TextStyle(
+          Text(
+            _item.historyDescription.isNotEmpty
+                ? _item.historyDescription
+                : _item.description,
+            style: const TextStyle(
               color: textGrey,
               fontSize: 11,
               height: 1.65,
             ),
           ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: lightPurple,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.menu_book_rounded,
-                      color: primaryGreen,
-                      size: 14,
-                    ),
-                    SizedBox(width: 5),
-                    Text(
-                      'Legenda Sangguna',
-                      style: TextStyle(
+          if (_item.legendStory.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: lightPurple,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.menu_book_rounded,
                         color: primaryGreen,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        size: 14,
                       ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Alkisah pemuda bernama Sangguna terdampar '
-                      'di Pulau Ndana dan bermimpi memetik jaring '
-                      'laba-laba yang berdenting merdu. Terinspirasi '
-                      'dari melodi tersebut, ia merakit tabung '
-                      'bambu berlapis senar dalam kurungan daun '
-                      'lontar untuk mempersembahkan mahakarya musik '
-                      'kepada putri raja.',
-                  style: TextStyle(
-                    color: textGrey,
-                    fontSize: 10,
-                    height: 1.65,
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          _item.legendTitle,
+                          style: const TextStyle(
+                            color: primaryGreen,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    _item.legendStory,
+                    style: const TextStyle(
+                      color: textGrey,
+                      fontSize: 10,
+                      height: 1.65,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 11),
-          const Text(
-            'Secara kultural, Sasando bukan sekadar '
-                'instrumen penghibur, melainkan juga bagian '
-                'dari pertunjukan musik dan perayaan adat '
-                'masyarakat Rote, serta sarana penyampaian '
-                'nilai dan tradisi lokal.',
-            style: TextStyle(
-              color: textGrey,
-              fontSize: 11,
-              height: 1.65,
+          ],
+          if (_item.culturalNote.isNotEmpty) ...[
+            const SizedBox(height: 11),
+            Text(
+              _item.culturalNote,
+              style: const TextStyle(
+                color: textGrey,
+                fontSize: 11,
+                height: 1.65,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
 
   // MATERIALS AND CONSTRUCTION
-
   Widget _buildMaterials() {
+    final icons = [
+      Icons.forest_outlined,
+      Icons.eco_outlined,
+      Icons.linear_scale_rounded,
+      Icons.tune_rounded,
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -827,60 +858,38 @@ class _DetailScreenState extends State<DetailScreen> {
           Icons.architecture_rounded,
         ),
         const SizedBox(height: 11),
-        GridView.count(
-          crossAxisCount: 2,
+        GridView.builder(
+          itemCount: _item.materials.length,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 9,
-          mainAxisSpacing: 9,
-          childAspectRatio: 1.85,
-          children: const [
-            _MaterialCard(
-              icon: Icons.forest_outlined,
-              title: 'Tabung Bambu',
-              description:
-              'Bambu gelondong pilihan sebagai poros rentangan senar.',
-            ),
-            _MaterialCard(
-              icon: Icons.eco_outlined,
-              title: 'Daun Lontar',
-              description:
-              'Wadah mangkuk Haik sebagai resonator akustik organik.',
-            ),
-            _MaterialCard(
-              icon: Icons.linear_scale_rounded,
-              title: 'Senar Baja / Kuningan',
-              description:
-              'Dawai petik bernada dengan berbagai ketegangan senar.',
-            ),
-            _MaterialCard(
-              icon: Icons.tune_rounded,
-              title: 'Sendil / Baji Kayu',
-              description:
-              'Pasak kayu pengatur nada di sepanjang tabung silinder.',
-            ),
-          ],
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 9,
+            mainAxisSpacing: 9,
+            childAspectRatio: 1.75,
+          ),
+          itemBuilder: (context, index) {
+            final mat = _item.materials[index];
+            return _MaterialCard(
+              icon: icons[index % icons.length],
+              title: mat.title,
+              description: mat.description,
+            );
+          },
         ),
       ],
     );
   }
 
   // SOUND CHARACTERISTICS
-
   Widget _buildSoundCharacteristics() {
     return _coloredCard(
       background: const Color(0xFFEFF1FC),
       icon: Icons.music_note_rounded,
       title: 'Karakteristik & Keunikan Suara',
-      child: const Text(
-        'Memiliki resonansi lembut yang berdesir '
-            'menyerupai perpaduan harpa klasik dan sitar. '
-            'Daun lontar menghasilkan gema hangat alami '
-            'tanpa membutuhkan ruang gaung mekanik. '
-            'Sasando dapat dilipat ketika dibawa bepergian, '
-            'mencerminkan kearifan desain ergonomis '
-            'masyarakat Rote lampau.',
-        style: TextStyle(
+      child: Text(
+        _item.soundCharacteristics,
+        style: const TextStyle(
           color: textGrey,
           fontSize: 11,
           height: 1.7,
@@ -890,19 +899,14 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // HOW TO PLAY
-
   Widget _buildHowToPlay() {
     return _coloredCard(
       background: const Color(0xFFF1F1EF),
       icon: Icons.back_hand_outlined,
       title: 'Cara Memainkan',
-      child: const Text(
-        'Dipetik menggunakan jemari kedua belah '
-            'tangan secara simultan. Jemari tangan kiri '
-            'umumnya memainkan nada bass dan harmonisasi '
-            'akor dasar, sementara tangan kanan lincah '
-            'memainkan melodi utama yang melodius.',
-        style: TextStyle(
+      child: Text(
+        _item.howToPlay,
+        style: const TextStyle(
           color: textGrey,
           fontSize: 11,
           height: 1.7,
@@ -912,7 +916,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // CULTURAL FUNCTION
-
   Widget _buildCulturalFunction() {
     return _whiteCard(
       child: Column(
@@ -923,17 +926,8 @@ class _DetailScreenState extends State<DetailScreen> {
             Icons.account_balance_outlined,
           ),
           const SizedBox(height: 12),
-          const _BulletItem(
-            text:
-            'Pengiring tari tradisional pergaulan masyarakat Rote (Tarian Kebalai).',
-          ),
-          const _BulletItem(
-            text:
-            'Pengisi suasana sakral pesta pernikahan adat dan penyambutan tamu.',
-          ),
-          const _BulletItem(
-            text:
-            'Pelantun syair petuah bijak para tetua saat perayaan syukur pascapanen lontar.',
+          ..._item.culturalFunctions.map(
+                (func) => _BulletItem(text: func),
           ),
         ],
       ),
@@ -941,7 +935,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // CRAFTSMAN GALLERY
-
   Widget _buildCraftGallery() {
     return ClipRRect(
       borderRadius: BorderRadius.circular(13),
@@ -950,8 +943,8 @@ class _DetailScreenState extends State<DetailScreen> {
           SizedBox(
             height: 180,
             width: double.infinity,
-            child: Image.network(
-              'https://images.unsplash.com/photo-1518005020951-eccb494ad742',
+            child: Image.asset(
+              _item.imageUrl,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
                 return Container(
@@ -973,21 +966,21 @@ class _DetailScreenState extends State<DetailScreen> {
                   end: Alignment.bottomCenter,
                   colors: [
                     Colors.transparent,
-                    Colors.black.withOpacity(0.75),
+                    Colors.black.withValues(alpha: 0.78),
                   ],
                 ),
               ),
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 13,
             right: 13,
             bottom: 12,
             child: Text(
-              'Proses pembuatan dan pelestarian '
-                  'alat musik tradisional Sasando '
-                  'oleh perajin di Pulau Rote.',
-              style: TextStyle(
+              _item.craftCaption.isNotEmpty
+                  ? _item.craftCaption
+                  : 'Proses pembuatan dan pelestarian alat musik tradisional ${_item.name} di ${_item.province}.',
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 10,
                 fontStyle: FontStyle.italic,
@@ -1001,7 +994,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // PERSONAL NOTES
-
   Widget _buildNotes() {
     return _whiteCard(
       child: Column(
@@ -1025,7 +1017,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '${notes.length} Catatan Tersimpan',
+                  '${_item.notes.length} Catatan Tersimpan',
                   style: const TextStyle(
                     color: textGrey,
                     fontSize: 9,
@@ -1045,7 +1037,7 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
             decoration: InputDecoration(
               hintText:
-              'Tulis catatan tentang alat musik ini... (misal: teknik petikan, referensi materi tugas, perbandingan tangga nada)',
+              'Tulis catatan tentang ${_item.name}... (misal: teknik permainan, referensi materi tugas, perbandingan tangga nada)',
               hintStyle: const TextStyle(
                 color: textGrey,
                 fontSize: 11,
@@ -1072,9 +1064,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 size: 15,
               ),
               label: Text(
-                editingIndex == null
-                    ? 'Simpan Catatan'
-                    : 'Perbarui Catatan',
+                editingIndex == null ? 'Simpan Catatan' : 'Perbarui Catatan',
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
@@ -1095,7 +1085,7 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          ...notes.asMap().entries.map((entry) {
+          ..._item.notes.asMap().entries.map((entry) {
             final index = entry.key;
             final note = entry.value;
 
@@ -1118,10 +1108,10 @@ class _DetailScreenState extends State<DetailScreen> {
                         color: textGrey,
                       ),
                       const SizedBox(width: 5),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          '24 Okt 2024 • Tugas Etnomusikologi',
-                          style: TextStyle(
+                          'Catatan ${_item.name} • Tugas Etnomusikologi',
+                          style: const TextStyle(
                             color: textGrey,
                             fontSize: 9,
                           ),
@@ -1146,7 +1136,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       IconButton(
                         onPressed: () {
                           setState(() {
-                            notes.removeAt(index);
+                            _item.notes.removeAt(index);
                             if (editingIndex == index) {
                               editingIndex = null;
                               noteController.clear();
@@ -1185,20 +1175,17 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // SAVE NOTE
-
   void _saveNote() {
     final value = noteController.text.trim();
-
     if (value.isEmpty) return;
 
     setState(() {
       if (editingIndex != null) {
-        notes[editingIndex!] = value;
+        _item.notes[editingIndex!] = value;
         editingIndex = null;
       } else {
-        notes.add(value);
+        _item.notes.add(value);
       }
-
       noteController.clear();
     });
 
@@ -1211,7 +1198,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // REUSABLE WIDGETS
-
   Widget _sectionTitle(String title, IconData icon) {
     return Row(
       children: [
@@ -1291,7 +1277,6 @@ class _DetailScreenState extends State<DetailScreen> {
 }
 
 // QUICK INFORMATION ITEM
-
 class _InfoItem extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -1346,7 +1331,6 @@ class _InfoItem extends StatelessWidget {
 }
 
 // MATERIAL CARD
-
 class _MaterialCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -1407,7 +1391,6 @@ class _MaterialCard extends StatelessWidget {
 }
 
 // BULLET ITEM
-
 class _BulletItem extends StatelessWidget {
   final String text;
 

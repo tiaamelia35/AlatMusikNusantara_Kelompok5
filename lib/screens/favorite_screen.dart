@@ -654,13 +654,26 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
                           ),
                         ),
                         GestureDetector(
-                          onTap: () {
-                            Navigator.push(
+                          onTap: () async {
+                            if (_isPlaying) {
+                              await _audioPlayer.pause();
+                            }
+                            if (!context.mounted) return;
+                            await Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const DetailScreen(),
+                                builder: (_) => DetailScreen(
+                                  instrument: item,
+                                  onFavoriteChanged: () {
+                                    setState(() {});
+                                    widget.onFavoriteChanged?.call();
+                                  },
+                                ),
                               ),
                             );
+                            if (mounted) {
+                              setState(() {});
+                            }
                           },
                           child: const Row(
                             children: [

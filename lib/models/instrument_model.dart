@@ -1,3 +1,13 @@
+class MaterialPart {
+  final String title;
+  final String description;
+
+  const MaterialPart({
+    required this.title,
+    required this.description,
+  });
+}
+
 class InstrumentModel {
   final String id;
   final String name;
@@ -14,6 +24,22 @@ class InstrumentModel {
   final bool isPopular;
   bool isFavorite;
 
+  // Data lengkap untuk DetailScreen
+  final String subtitleTagline;
+  final String mainMaterial;
+  final String subMaterial;
+  final String shortRegion;
+  final String historyDescription;
+  final String legendTitle;
+  final String legendStory;
+  final String culturalNote;
+  final List<MaterialPart> materials;
+  final String soundCharacteristics;
+  final String howToPlay;
+  final List<String> culturalFunctions;
+  final String craftCaption;
+  final List<String> notes;
+
   InstrumentModel({
     required this.id,
     required this.name,
@@ -25,11 +51,25 @@ class InstrumentModel {
     this.audioUrl = '',
     this.audioTitle = '',
     this.audioSubtitle = '',
-    this.duration = '0:30',
+    this.duration = '0:10',
     this.viewCount = 120,
     this.isPopular = false,
     this.isFavorite = false,
-  });
+    this.subtitleTagline = 'Instrumen Musik Tradisional Nusantara',
+    this.mainMaterial = 'Kayu & Bambu',
+    this.subMaterial = 'Alami',
+    this.shortRegion = 'Nusantara',
+    this.historyDescription = '',
+    this.legendTitle = 'Asal-Usul & Filosofi',
+    this.legendStory = '',
+    this.culturalNote = '',
+    this.materials = const [],
+    this.soundCharacteristics = '',
+    this.howToPlay = '',
+    this.culturalFunctions = const [],
+    this.craftCaption = '',
+    List<String>? notes,
+  }) : notes = notes ?? [];
 }
 
 class OrganologyCategory {
