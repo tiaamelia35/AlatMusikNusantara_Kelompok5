@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'data/dummy_data.dart';
 import 'screens/favorite_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/search_screen.dart';
 import 'theme/nada_theme.dart';
 
 void main() {
@@ -43,9 +45,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget build(BuildContext context) {
     final List<Widget> screens = [
       const HomeScreen(),
-      const Scaffold(
-        body: Center(child: Text('Halaman Cari')),
-      ),
+      const SearchScreen(),
       FavoriteScreen(
         onExploreTap: () {
           setState(() {
@@ -56,9 +56,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           setState(() {});
         },
       ),
-      const Scaffold(
-        body: Center(child: Text('Halaman Profil')),
-      ),
+      const ProfileScreen(),
     ];
 
     return Scaffold(
