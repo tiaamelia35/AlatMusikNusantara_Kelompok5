@@ -1,15 +1,10 @@
-import 'package:flutter/material.dart';
+
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+
 import '../data/dummy_data.dart';
 import '../models/instrument_model.dart';
-
-const Color primaryGreen = Color(0xFF176B48);
-const Color darkGreen = Color(0xFF104C37);
-const Color lightGreen = Color(0xFFE8F3EC);
-const Color backgroundColor = Color(0xFFF7F8FC);
-const Color textDark = Color(0xFF26332D);
-const Color textGrey = Color(0xFF78827C);
-const Color lightPurple = Color(0xFFF0F1FC);
+import '../theme/nada_theme.dart';
 
 class DetailScreen extends StatefulWidget {
   final InstrumentModel? instrument;
@@ -26,157 +21,226 @@ class DetailScreen extends StatefulWidget {
 }
 
 class _DetailScreenState extends State<DetailScreen> {
-  late final AudioPlayer audioPlayer;
-  late InstrumentModel _item;
+  late final AudioPlayer _audioPlayer;
+  late final InstrumentModel _item;
 
-  bool isPlaying = false;
-  bool isAudioReady = false;
-  bool isCompleted = false;
-  int? editingIndex;
+  final TextEditingController _noteController =
+  TextEditingController();
 
-  Duration audioDuration = Duration.zero;
-  Duration audioPosition = Duration.zero;
+  bool _isPlaying = false;
+  bool _isAudioReady = false;
+  bool _isAudioLoading = true;
+  bool _isCompleted = false;
 
-  String? audioError;
+  int? _editingIndex;
 
-  final TextEditingController noteController = TextEditingController();
+  Duration _audioDuration = Duration.zero;
+  Duration _audioPosition = Duration.zero;
+
+  String? _audioError;
 
   @override
   void initState() {
     super.initState();
 
-    // Ambil instrumen yang dikirim, atau default ke Sasando jika kosong
     _item = widget.instrument ??
         DummyData.instruments.firstWhere(
-              (e) => e.name == 'Sasando',
+              (item) => item.name == 'Sasando',
           orElse: () => DummyData.instruments.first,
         );
 
-    audioPlayer = AudioPlayer();
+    _audioPlayer = AudioPlayer();
 
-    audioPlayer.onDurationChanged.listen((duration) {
-      if (!mounted) return;
-      setState(() {
-        audioDuration = duration;
-      });
-    });
-
-    audioPlayer.onPositionChanged.listen((position) {
-      if (!mounted) return;
-      setState(() {
-        audioPosition = position;
-      });
-    });
-
-    audioPlayer.onPlayerStateChanged.listen((state) {
-      if (!mounted) return;
-      setState(() {
-        isPlaying = state == PlayerState.playing;
-      });
-    });
-
-    audioPlayer.onPlayerComplete.listen((_) {
-      if (!mounted) return;
-      setState(() {
-        isPlaying = false;
-        audioPosition = Duration.zero;
-        isCompleted = true;
-      });
-    });
-
+    _initAudioListeners();
     _prepareAudio();
   }
 
+  // Mendengarkan perubahan audio.
+  void _initAudioListeners() {
+    _audioPlayer.onDurationChanged.listen((duration) {
+      if (!mounted) return;
+
+      setState(() {
+        _audioDuration = duration;
+      });
+    });
+
+    _audioPlayer.onPositionChanged.listen((position) {
+      if (!mounted) return;
+
+      setState(() {
+        _audioPosition = position;
+      });
+    });
+
+    _audioPlayer.onPlayerStateChanged.listen((state) {
+      if (!mounted) return;
+
+      setState(() {
+        _isPlaying = state == PlayerState.playing;
+      });
+    });
+
+    _audioPlayer.onPlayerComplete.listen((_) {
+      if (!mounted) return;
+
+      setState(() {
+        _isPlaying = false;
+        _isCompleted = true;
+        _audioPosition = Duration.zero;
+      });
+    });
+  }
+
+  // Menyiapkan sumber audio sesuai data alat musik.
   Future<void> _prepareAudio() async {
     if (_item.audioUrl.isEmpty) {
+      if (!mounted) return;
+
       setState(() {
-        isAudioReady = false;
-        audioError = 'Audio belum tersedia';
+        _isAudioLoading = false;
+        _isAudioReady = false;
+        _audioError = null;
       });
+
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _isAudioLoading = true;
+        _audioError = null;
+        _isAudioReady = false;
+      });
+    }
+
+    try {
+      final String url = _item.audioUrl;
+
+      if (url.startsWith('http://') ||
+          url.startsWith('https://')) {
+        await _audioPlayer.setSource(UrlSource(url));
+      } else {
+        final String path = url.startsWith('assets/')
+            ? url.replaceFirst('assets/', '')
+            : url;
+
+        await _audioPlayer.setSource(AssetSource(path));
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _isAudioReady = true;
+        _isAudioLoading = false;
+        _audioError = null;
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat audio ${_item.name}: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _isAudioReady = false;
+        _isAudioLoading = false;
+        _audioError = 'Audio tidak dapat dimuat.';
+      });
+    }
+  }
+
+  // Play, pause, dan replay.
+  Future<void> _toggleAudio() async {
+    if (!_isAudioReady) {
+      if (!_isAudioLoading && _audioError != null) {
+        await _prepareAudio();
+      }
       return;
     }
 
     try {
-      final path = _item.audioUrl.startsWith('assets/')
-          ? _item.audioUrl.replaceFirst('assets/', '')
-          : _item.audioUrl;
+      if (_isPlaying) {
+        await _audioPlayer.pause();
+      } else {
+        if (_isCompleted ||
+            (_audioDuration > Duration.zero &&
+                _audioPosition >= _audioDuration)) {
+          await _audioPlayer.seek(Duration.zero);
 
-      await audioPlayer.setSource(
-        AssetSource(path),
+          if (mounted) {
+            setState(() {
+              _audioPosition = Duration.zero;
+              _isCompleted = false;
+            });
+          }
+        }
+
+        await _audioPlayer.resume();
+      }
+    } catch (e) {
+      debugPrint('Kesalahan pemutaran audio: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _audioError = 'Audio tidak dapat diputar.';
+        _isAudioReady = false;
+      });
+    }
+  }
+
+  // Mengatur posisi audio.
+  Future<void> _seekAudio(double value) async {
+    try {
+      await _audioPlayer.seek(
+        Duration(milliseconds: value.round()),
       );
 
       if (!mounted) return;
 
       setState(() {
-        isAudioReady = true;
-        audioError = null;
+        _audioPosition = Duration(
+          milliseconds: value.round(),
+        );
+        _isCompleted = false;
       });
     } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        isAudioReady = false;
-        audioError = 'Gagal memuat audio ${_item.name}';
-      });
+      debugPrint('Gagal mengatur posisi audio: $e');
     }
   }
 
-  Future<void> _toggleAudio() async {
-    if (!isAudioReady) return;
+  // Menampilkan notifikasi sederhana.
+  void _showMessage(String message) {
+    if (!mounted) return;
 
-    try {
-      if (isPlaying) {
-        await audioPlayer.pause();
-      } else {
-        // Jika lagu sudah selesai, mulai lagi dari awal.
-        if (isCompleted ||
-            (audioDuration > Duration.zero &&
-                audioPosition >= audioDuration)) {
-          await audioPlayer.seek(Duration.zero);
-          isCompleted = false;
-
-          if (mounted) {
-            setState(() {
-              audioPosition = Duration.zero;
-            });
-          }
-        }
-
-        await audioPlayer.resume();
-      }
-    } catch (e) {
-      debugPrint('Playback error: $e');
-
-      if (mounted) {
-        setState(() {
-          audioError = 'Audio tidak dapat diputar. Coba tekan play lagi.';
-        });
-      }
-    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: NadaColors.primaryDeep,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 
+  // Mengubah status favorit.
   void _toggleFavorite() {
     setState(() {
       _item.isFavorite = !_item.isFavorite;
     });
+
     widget.onFavoriteChanged?.call();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _item.isFavorite
-              ? '${_item.name} ditambahkan ke Favorit'
-              : '${_item.name} dihapus dari Favorit',
-        ),
-        backgroundColor: darkGreen,
-        duration: const Duration(seconds: 2),
-      ),
+    _showMessage(
+      _item.isFavorite
+          ? '${_item.name} ditambahkan ke Favorit'
+          : '${_item.name} dihapus dari Favorit',
     );
   }
 
   String _formatDuration(Duration duration) {
     final minutes = duration.inMinutes
-        .remainder(60)
         .toString()
         .padLeft(2, '0');
 
@@ -188,341 +252,339 @@ class _DetailScreenState extends State<DetailScreen> {
     return '$minutes:$seconds';
   }
 
-  String _getOrganologySubtitle(String category) {
-    final lower = category.toLowerCase();
-    if (lower.contains('kordofon')) return 'Kordofon';
-    if (lower.contains('idiofon')) return 'Idiofon';
-    if (lower.contains('membranofon')) return 'Membranofon';
-    if (lower.contains('aerofon')) return 'Aerofon';
+  String _getOrganologyName(String category) {
+    final value = category.toLowerCase();
+
+    if (value.contains('idiofon')) return 'Idiofon';
+    if (value.contains('membranofon')) return 'Membranofon';
+    if (value.contains('kordofon')) return 'Kordofon';
+    if (value.contains('aerofon')) return 'Aerofon';
+
     return category;
   }
 
   @override
   void dispose() {
-    audioPlayer.dispose();
-    noteController.dispose();
+    _audioPlayer.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: NadaColors.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: NadaColors.canvas,
+        surfaceTintColor: NadaColors.canvas,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.maybePop(context),
           icon: const Icon(
-            Icons.arrow_back,
-            color: textDark,
+            Icons.arrow_back_rounded,
+            color: NadaColors.textPrimary,
           ),
         ),
         title: Text(
           _item.name,
-          style: const TextStyle(
-            color: textDark,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
           ),
         ),
         centerTitle: true,
-        actions: [
-          IconButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Tautan informasi ${_item.name} disalin'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
-            icon: const Icon(
-              Icons.share_outlined,
-              color: textDark,
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundColor: lightGreen,
-              child: Icon(
-                Icons.person,
-                color: primaryGreen,
-                size: 20,
-              ),
-            ),
-          ),
-        ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          NadaSpacing.pageMargin,
+          6,
+          NadaSpacing.pageMargin,
+          32,
+        ),
         children: [
-          _buildVerification(),
-          const SizedBox(height: 15),
           _buildHero(),
+
           const SizedBox(height: 18),
+
           _buildAudioPlayer(),
-          const SizedBox(height: 17),
+
+          const SizedBox(height: 18),
+
           _buildQuickInfo(),
-          const SizedBox(height: 23),
+
+          const SizedBox(height: 24),
+
           _buildDescription(),
+
           if (_item.materials.isNotEmpty) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             _buildMaterials(),
           ],
+
           if (_item.soundCharacteristics.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             _buildSoundCharacteristics(),
           ],
+
           if (_item.howToPlay.isNotEmpty) ...[
-            const SizedBox(height: 15),
+            const SizedBox(height: 18),
             _buildHowToPlay(),
           ],
+
           if (_item.culturalFunctions.isNotEmpty) ...[
-            const SizedBox(height: 15),
+            const SizedBox(height: 18),
             _buildCulturalFunction(),
           ],
-          const SizedBox(height: 18),
-          _buildCraftGallery(),
-          const SizedBox(height: 22),
+
+          if (_item.craftCaption.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _buildCraftInfo(),
+          ],
+
+          const SizedBox(height: 24),
+
           _buildNotes(),
         ],
       ),
     );
   }
 
-  // VERIFICATION HEADER
-  Widget _buildVerification() {
-    return Row(
+  // HERO SECTION
+  Widget _buildHero() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 6,
-          ),
-          decoration: BoxDecoration(
-            color: const Color(0xFFECEBE4),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Text(
-            'ARSIP ETNOMUSIKOLOGI',
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              color: textDark,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        const Icon(
-          Icons.verified,
-          size: 15,
-          color: primaryGreen,
-        ),
-        const SizedBox(width: 4),
-        const Expanded(
-          child: Text(
-            'Terverifikasi',
-            style: TextStyle(
-              fontSize: 10,
-              color: primaryGreen,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: _item.isFavorite
-                ? const Color(0xFFFFDAD6).withValues(alpha: 0.65)
-                : const Color(0xFFE8EDF7),
-            shape: BoxShape.circle,
-          ),
-          child: IconButton(
-            onPressed: _toggleFavorite,
-            icon: Icon(
-              _item.isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: _item.isFavorite
-                  ? const Color(0xFFBA1A1A)
-                  : const Color(0xFF775322),
-              size: 19,
-            ),
-            constraints: const BoxConstraints(
-              minWidth: 36,
-              minHeight: 36,
-            ),
-            padding: EdgeInsets.zero,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(NadaRadius.card),
+          child: Stack(
+            children: [
+              SizedBox(
+                width: double.infinity,
+                height: 250,
+                child: Image.asset(
+                  _item.imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: NadaColors.surfaceTranslucent,
+                      child: const Center(
+                        child: Icon(
+                          Icons.music_note_rounded,
+                          color: NadaColors.tertiaryGold,
+                          size: 75,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.12),
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.78),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              Positioned(
+                top: 14,
+                left: 14,
+                right: 14,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: _heroTag(
+                        Icons.location_on_outlined,
+                        _item.province,
+                      ),
+                    ),
+                    const Spacer(),
+                    Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _toggleFavorite,
+                        child: Padding(
+                          padding: const EdgeInsets.all(9),
+                          child: Icon(
+                            _item.isFavorite
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: _item.isFavorite
+                                ? NadaColors.error
+                                : NadaColors.textMuted,
+                            size: 19,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 17,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: NadaColors.tertiaryGold,
+                        borderRadius: BorderRadius.circular(
+                          NadaRadius.pill,
+                        ),
+                      ),
+                      child: Text(
+                        _getOrganologyName(_item.category),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 9),
+
+                    Text(
+                      _item.name,
+                      style: const TextStyle(
+                        fontSize: 27,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        height: 1.2,
+                      ),
+                    ),
+
+                    const SizedBox(height: 4),
+
+                    Text(
+                      _item.subtitleTagline,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.white70,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  // HERO IMAGE
-  Widget _buildHero() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(15),
-      child: Stack(
+  Widget _heroTag(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 7,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(NadaRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: double.infinity,
-            height: 220,
-            child: Image.asset(
-              _item.imageUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: const Color(0xFFD5C6A7),
-                  child: const Icon(
-                    Icons.music_note_rounded,
-                    color: Colors.white,
-                    size: 75,
-                  ),
-                );
-              },
-            ),
+          Icon(
+            icon,
+            size: 13,
+            color: NadaColors.primary,
           ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.28),
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.80),
-                  ],
-                ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: NadaColors.textPrimary,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
               ),
-            ),
-          ),
-          Positioned(
-            top: 10,
-            left: 10,
-            right: 10,
-            child: Row(
-              children: [
-                _heroTag(
-                  Icons.location_on_outlined,
-                  _item.province,
-                ),
-                const SizedBox(width: 6),
-                _heroTag(
-                  Icons.music_note,
-                  'Alat Musik Tradisional',
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 15,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${_item.category} • ${_item.subtitleTagline}',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  _item.name,
-                  style: const TextStyle(
-                    fontSize: 23,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _heroTag(IconData icon, String label) {
-    return Flexible(
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 6,
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 11,
-              color: primaryGreen,
-            ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: textDark,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
 
   // AUDIO PLAYER
   Widget _buildAudioPlayer() {
-    final totalMilliseconds = audioDuration.inMilliseconds;
+    final totalMilliseconds = _audioDuration.inMilliseconds;
 
     final currentMilliseconds = totalMilliseconds > 0
-        ? audioPosition.inMilliseconds.clamp(0, totalMilliseconds)
-        : 0;
+        ? _audioPosition.inMilliseconds
+        .clamp(0, totalMilliseconds)
+        .toDouble()
+        : 0.0;
+
+    final progress = totalMilliseconds > 0
+        ? currentMilliseconds / totalMilliseconds
+        : 0.0;
 
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [
-            Color(0xFF397A5F),
-            Color(0xFF155239),
+            NadaColors.primaryPressed,
+            NadaColors.primaryDeep,
           ],
         ),
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(NadaRadius.card),
         boxShadow: [
           BoxShadow(
-            color: darkGreen.withValues(alpha: 0.13),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: NadaColors.primaryDeep.withValues(alpha: 0.14),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.graphic_eq_rounded,
-                color: Colors.white,
-                size: 21,
+              Container(
+                width: 39,
+                height: 39,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.music_note_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
               ),
-              const SizedBox(width: 9),
+
+              const SizedBox(width: 11),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -531,244 +593,271 @@ class _DetailScreenState extends State<DetailScreen> {
                       _item.audioTitle.isNotEmpty
                           ? _item.audioTitle
                           : 'Dengarkan Suaranya',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    const SizedBox(height: 3),
                     Text(
                       _item.audioSubtitle.isNotEmpty
                           ? _item.audioSubtitle
-                          : 'Cuplikan Akustik Asli ${_item.name}',
+                          : _item.province,
                       style: const TextStyle(
                         color: Colors.white70,
-                        fontSize: 9,
+                        fontSize: 10,
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  totalMilliseconds > 0
-                      ? '${audioDuration.inSeconds} Detik'
-                      : _item.duration,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              InkWell(
-                onTap: isAudioReady ? _toggleAudio : null,
-                borderRadius: BorderRadius.circular(50),
-                child: Container(
-                  height: 42,
-                  width: 42,
-                  decoration: BoxDecoration(
-                    color: isAudioReady
-                        ? const Color(0xFFC3F4D5)
-                        : Colors.white54,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                    color: darkGreen,
-                    size: 27,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: List.generate(25, (index) {
-                        final heights = [
-                          12, 18, 24, 14, 28,
-                          20, 32, 17, 26, 35,
-                          21, 29, 15, 25, 33,
-                          18, 27, 14, 30, 22,
-                          34, 17, 26, 19, 28,
-                        ];
 
-                        final progressRatio = totalMilliseconds > 0
-                            ? currentMilliseconds / totalMilliseconds
-                            : 0.0;
-                        final activeIndex = (progressRatio * 25).round();
+              const SizedBox(width: 8),
 
-                        return Container(
-                          width: 3,
-                          height: heights[index].toDouble(),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(
-                              alpha: index <= activeIndex && progressRatio > 0
-                                  ? 1.0
-                                  : 0.45,
-                            ),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 5),
-                    SliderTheme(
-                      data: const SliderThemeData(
-                        trackHeight: 2,
-                        thumbShape: RoundSliderThumbShape(
-                          enabledThumbRadius: 5,
-                        ),
-                        overlayShape: RoundSliderOverlayShape(
-                          overlayRadius: 10,
-                        ),
-                      ),
-                      child: Slider(
-                        min: 0,
-                        max: totalMilliseconds > 0
-                            ? totalMilliseconds.toDouble()
-                            : 1,
-                        value: currentMilliseconds.toDouble(),
-                        activeColor: const Color(0xFFC3F4D5),
-                        inactiveColor: Colors.white30,
-                        onChanged: totalMilliseconds > 0
-                            ? (value) {
-                          setState(() {
-                            audioPosition = Duration(
-                              milliseconds: value.round(),
-                            );
-                          });
-                        }
-                            : null,
-                        onChangeEnd: totalMilliseconds > 0
-                            ? (value) {
-                          audioPlayer.seek(
-                            Duration(
-                              milliseconds: value.round(),
-                            ),
-                          );
-                        }
-                            : null,
-                      ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _formatDuration(audioPosition),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                          ),
-                        ),
-                        Text(
-                          totalMilliseconds > 0
-                              ? _formatDuration(audioDuration)
-                              : _item.duration,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 9,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              const Icon(
-                Icons.music_note,
-                size: 11,
-                color: Colors.white54,
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  audioError ??
-                      (isAudioReady
-                          ? 'Contoh audio MP3 hemat kuota'
-                          : 'Memuat audio...'),
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 9,
-                  ),
-                ),
-              ),
               Icon(
-                Icons.circle,
-                size: 5,
-                color: isAudioReady
-                    ? const Color(0xFFB4E9CC)
-                    : Colors.orangeAccent,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                isAudioReady ? 'Siap diputar' : 'Memuat',
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 9,
-                ),
+                Icons.graphic_eq_rounded,
+                color: Colors.white.withValues(alpha: 0.8),
+                size: 23,
               ),
             ],
           ),
+
+          const SizedBox(height: 19),
+
+          if (_item.audioUrl.isEmpty)
+            _buildNoAudioState()
+          else if (_isAudioLoading)
+            _buildLoadingAudio()
+          else if (!_isAudioReady)
+              _buildAudioError()
+            else
+              _buildAudioControls(progress, currentMilliseconds),
+
         ],
       ),
     );
   }
 
-  // QUICK INFORMATION
+  Widget _buildNoAudioState() {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 8),
+      child: Text(
+        'Audio belum tersedia untuk alat musik ini.',
+        style: TextStyle(
+          color: Colors.white70,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingAudio() {
+    return const Row(
+      children: [
+        SizedBox(
+          width: 17,
+          height: 17,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Colors.white,
+          ),
+        ),
+        SizedBox(width: 10),
+        Text(
+          'Menyiapkan audio...',
+          style: TextStyle(
+            color: Colors.white70,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAudioError() {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            _audioError ?? 'Audio tidak dapat dimuat.',
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 11,
+            ),
+          ),
+        ),
+        TextButton.icon(
+          onPressed: _prepareAudio,
+          icon: const Icon(Icons.refresh_rounded, size: 15),
+          label: const Text('Coba Lagi'),
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAudioControls(
+      double progress,
+      double currentMilliseconds,
+      ) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            InkWell(
+              onTap: _toggleAudio,
+              borderRadius: BorderRadius.circular(50),
+              child: Container(
+                width: 46,
+                height: 46,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE5EFE5),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                  color: NadaColors.primaryDeep,
+                  size: 29,
+                ),
+              ),
+            ),
+
+            const SizedBox(width: 14),
+
+            Expanded(
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 5,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        NadaColors.tertiaryGold,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 9),
+
+                  SliderTheme(
+                    data: const SliderThemeData(
+                      trackHeight: 2,
+                      thumbShape: RoundSliderThumbShape(
+                        enabledThumbRadius: 5,
+                      ),
+                      overlayShape: RoundSliderOverlayShape(
+                        overlayRadius: 10,
+                      ),
+                    ),
+                    child: Slider(
+                      min: 0,
+                      max: _audioDuration.inMilliseconds > 0
+                          ? _audioDuration.inMilliseconds.toDouble()
+                          : 1,
+                      value: currentMilliseconds,
+                      activeColor: NadaColors.tertiaryGold,
+                      inactiveColor: Colors.white30,
+                      onChanged: _audioDuration.inMilliseconds > 0
+                          ? (value) {
+                        setState(() {
+                          _audioPosition = Duration(
+                            milliseconds: value.round(),
+                          );
+                        });
+                      }
+                          : null,
+                      onChangeEnd: _audioDuration.inMilliseconds > 0
+                          ? _seekAudio
+                          : null,
+                    ),
+                  ),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _formatDuration(_audioPosition),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                        ),
+                      ),
+                      Text(
+                        _audioDuration > Duration.zero
+                            ? _formatDuration(_audioDuration)
+                            : _item.duration,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // INFORMASI SINGKAT
   Widget _buildQuickInfo() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 13),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: NadaColors.surfaceCard,
+        borderRadius: BorderRadius.circular(NadaRadius.card),
+        border: Border.all(
+          color: NadaColors.surfaceOutline,
+        ),
+        boxShadow: NadaShadows.warmAmbient,
       ),
       child: Row(
         children: [
           Expanded(
             child: _InfoItem(
-              icon: Icons.library_music_outlined,
+              icon: Icons.category_outlined,
               title: 'Kategori',
+              value: _getOrganologyName(_item.category),
+            ),
+          ),
+
+          Container(
+            height: 40,
+            width: 1,
+            color: NadaColors.surfaceOutline,
+          ),
+
+          Expanded(
+            child: _InfoItem(
+              icon: Icons.back_hand_outlined,
+              title: 'Cara Main',
               value: _item.organologyType,
-              subtitle: _getOrganologySubtitle(_item.category),
             ),
           ),
-          Expanded(
-            child: _InfoItem(
-              icon: Icons.account_tree_outlined,
-              title: 'Bahan Pokok',
-              value: _item.mainMaterial,
-              subtitle: _item.subMaterial,
-            ),
+
+          Container(
+            height: 40,
+            width: 1,
+            color: NadaColors.surfaceOutline,
           ),
+
           Expanded(
             child: _InfoItem(
-              icon: Icons.location_city_outlined,
+              icon: Icons.location_on_outlined,
               title: 'Asal Daerah',
               value: _item.shortRegion,
-              subtitle: _item.province,
             ),
           ),
         ],
@@ -776,7 +865,7 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
-  // DESCRIPTION AND HISTORY
+  // DESKRIPSI DAN SEJARAH
   Widget _buildDescription() {
     return _whiteCard(
       child: Column(
@@ -786,25 +875,33 @@ class _DetailScreenState extends State<DetailScreen> {
             'Deskripsi & Sejarah',
             Icons.menu_book_rounded,
           ),
-          const SizedBox(height: 11),
+
+          const SizedBox(height: 13),
+
           Text(
             _item.historyDescription.isNotEmpty
                 ? _item.historyDescription
                 : _item.description,
             style: const TextStyle(
-              color: textGrey,
-              fontSize: 11,
-              height: 1.65,
+              color: NadaColors.textBody,
+              fontSize: 12,
+              height: 1.8,
             ),
+            textAlign: TextAlign.justify,
           ),
+
           if (_item.legendStory.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 17),
+
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: lightPurple,
-                borderRadius: BorderRadius.circular(9),
+                color: NadaColors.surfaceTranslucent,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: NadaColors.surfaceOutline,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -812,45 +909,64 @@ class _DetailScreenState extends State<DetailScreen> {
                   Row(
                     children: [
                       const Icon(
-                        Icons.menu_book_rounded,
-                        color: primaryGreen,
-                        size: 14,
+                        Icons.auto_stories_rounded,
+                        color: NadaColors.woodBrown,
+                        size: 17,
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: 7),
                       Expanded(
                         child: Text(
                           _item.legendTitle,
                           style: const TextStyle(
-                            color: primaryGreen,
-                            fontSize: 11,
+                            color: NadaColors.primaryDeep,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+
+                  const SizedBox(height: 9),
+
                   Text(
                     _item.legendStory,
                     style: const TextStyle(
-                      color: textGrey,
-                      fontSize: 10,
-                      height: 1.65,
+                      color: NadaColors.textBody,
+                      fontSize: 11,
+                      height: 1.7,
                     ),
+                    textAlign: TextAlign.justify,
                   ),
                 ],
               ),
             ),
           ],
+
           if (_item.culturalNote.isNotEmpty) ...[
-            const SizedBox(height: 11),
-            Text(
-              _item.culturalNote,
-              style: const TextStyle(
-                color: textGrey,
-                fontSize: 11,
-                height: 1.65,
-              ),
+            const SizedBox(height: 14),
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.lightbulb_outline_rounded,
+                  color: NadaColors.woodBrown,
+                  size: 17,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _item.culturalNote,
+                    style: const TextStyle(
+                      color: NadaColors.textBody,
+                      fontSize: 11,
+                      height: 1.7,
+                    ),
+                    textAlign: TextAlign.justify,
+                  ),
+                ),
+              ],
             ),
           ],
         ],
@@ -858,13 +974,13 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
-  // MATERIALS AND CONSTRUCTION
+  // BAHAN DAN KONSTRUKSI
   Widget _buildMaterials() {
-    final icons = [
+    const icons = [
       Icons.forest_outlined,
       Icons.eco_outlined,
       Icons.linear_scale_rounded,
-      Icons.tune_rounded,
+      Icons.handyman_outlined,
     ];
 
     return Column(
@@ -874,23 +990,26 @@ class _DetailScreenState extends State<DetailScreen> {
           'Bahan & Konstruksi',
           Icons.architecture_rounded,
         ),
-        const SizedBox(height: 11),
+
+        const SizedBox(height: 13),
+
         GridView.builder(
           itemCount: _item.materials.length,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            crossAxisSpacing: 9,
-            mainAxisSpacing: 9,
-            childAspectRatio: 1.75,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            mainAxisExtent: 112,
           ),
           itemBuilder: (context, index) {
-            final mat = _item.materials[index];
+            final material = _item.materials[index];
+
             return _MaterialCard(
               icon: icons[index % icons.length],
-              title: mat.title,
-              description: mat.description,
+              title: material.title,
+              description: material.description,
             );
           },
         ),
@@ -898,41 +1017,43 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
-  // SOUND CHARACTERISTICS
+  // KARAKTERISTIK SUARA
   Widget _buildSoundCharacteristics() {
     return _coloredCard(
-      background: const Color(0xFFEFF1FC),
-      icon: Icons.music_note_rounded,
-      title: 'Karakteristik & Keunikan Suara',
+      background: NadaColors.surfaceTranslucent,
+      icon: Icons.graphic_eq_rounded,
+      title: 'Karakteristik Suara',
       child: Text(
         _item.soundCharacteristics,
         style: const TextStyle(
-          color: textGrey,
-          fontSize: 11,
-          height: 1.7,
+          color: NadaColors.textBody,
+          fontSize: 12,
+          height: 1.75,
         ),
+        textAlign: TextAlign.justify,
       ),
     );
   }
 
-  // HOW TO PLAY
+  // CARA MEMAINKAN
   Widget _buildHowToPlay() {
     return _coloredCard(
-      background: const Color(0xFFF1F1EF),
+      background: NadaColors.primarySoft,
       icon: Icons.back_hand_outlined,
       title: 'Cara Memainkan',
       child: Text(
         _item.howToPlay,
         style: const TextStyle(
-          color: textGrey,
-          fontSize: 11,
-          height: 1.7,
+          color: NadaColors.textBody,
+          fontSize: 12,
+          height: 1.75,
         ),
+        textAlign: TextAlign.justify,
       ),
     );
   }
 
-  // CULTURAL FUNCTION
+  // FUNGSI BUDAYA
   Widget _buildCulturalFunction() {
     return _whiteCard(
       child: Column(
@@ -942,75 +1063,37 @@ class _DetailScreenState extends State<DetailScreen> {
             'Fungsi dalam Adat Budaya',
             Icons.account_balance_outlined,
           ),
-          const SizedBox(height: 12),
+
+          const SizedBox(height: 15),
+
           ..._item.culturalFunctions.map(
-                (func) => _BulletItem(text: func),
+                (function) => _BulletItem(text: function),
           ),
         ],
       ),
     );
   }
 
-  // CRAFTSMAN GALLERY
-  Widget _buildCraftGallery() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(13),
-      child: Stack(
-        children: [
-          SizedBox(
-            height: 180,
-            width: double.infinity,
-            child: Image.asset(
-              _item.imageUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: const Color(0xFFD5C6A7),
-                  child: const Icon(
-                    Icons.handyman_outlined,
-                    color: Colors.white,
-                    size: 60,
-                  ),
-                );
-              },
-            ),
-          ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.78),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 13,
-            right: 13,
-            bottom: 12,
-            child: Text(
-              _item.craftCaption.isNotEmpty
-                  ? _item.craftCaption
-                  : 'Proses pembuatan dan pelestarian alat musik tradisional ${_item.name} di ${_item.province}.',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontStyle: FontStyle.italic,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
+  // INFORMASI PEMBUATAN
+  // Menggunakan caption yang sudah tersedia tanpa mengulang foto hero.
+  Widget _buildCraftInfo() {
+    return _coloredCard(
+      background: NadaColors.surfaceTranslucent,
+      icon: Icons.handyman_outlined,
+      title: 'Pembuatan & Pelestarian',
+      child: Text(
+        _item.craftCaption,
+        style: const TextStyle(
+          color: NadaColors.textBody,
+          fontSize: 12,
+          height: 1.7,
+        ),
+        textAlign: TextAlign.justify,
       ),
     );
   }
 
-  // PERSONAL NOTES
+  // CATATAN PRIBADI
   Widget _buildNotes() {
     return _whiteCard(
       child: Column(
@@ -1026,211 +1109,277 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
+                  horizontal: 9,
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: lightPurple,
-                  borderRadius: BorderRadius.circular(20),
+                  color: NadaColors.primarySoft,
+                  borderRadius: BorderRadius.circular(NadaRadius.pill),
                 ),
                 child: Text(
-                  '${_item.notes.length} Catatan Tersimpan',
+                  '${_item.notes.length} catatan',
                   style: const TextStyle(
-                    color: textGrey,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
+                    color: NadaColors.primaryDeep,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+
+          const SizedBox(height: 13),
+
           TextField(
-            controller: noteController,
+            controller: _noteController,
             maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
             style: const TextStyle(
-              fontSize: 11,
-              color: textDark,
+              fontSize: 12,
+              color: NadaColors.textPrimary,
             ),
             decoration: InputDecoration(
-              hintText:
-              'Tulis catatan tentang ${_item.name}... (misal: teknik permainan, referensi materi tugas, perbandingan tangga nada)',
+              hintText: 'Tulis catatan tentang ${_item.name}...',
               hintStyle: const TextStyle(
-                color: textGrey,
+                color: NadaColors.textMuted,
                 fontSize: 11,
-                height: 1.5,
               ),
               filled: true,
-              fillColor: lightPurple,
-              contentPadding: const EdgeInsets.all(12),
+              fillColor: NadaColors.surfaceTranslucent,
+              contentPadding: const EdgeInsets.all(13),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton.icon(
-              onPressed: _saveNote,
-              icon: Icon(
-                editingIndex == null
-                    ? Icons.bookmark_add_outlined
-                    : Icons.save_outlined,
-                size: 15,
-              ),
-              label: Text(
-                editingIndex == null ? 'Simpan Catatan' : 'Perbarui Catatan',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(
+                  color: NadaColors.surfaceOutline,
                 ),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: darkGreen,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(
+                  color: NadaColors.surfaceOutline,
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(25),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(
+                  color: NadaColors.primary,
+                  width: 1.4,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          ..._item.notes.asMap().entries.map((entry) {
-            final index = entry.key;
-            final note = entry.value;
 
-            return Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: lightPurple,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.access_time_rounded,
-                        size: 11,
-                        color: textGrey,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          'Catatan ${_item.name} • Tugas Etnomusikologi',
-                          style: const TextStyle(
-                            color: textGrey,
-                            fontSize: 9,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          setState(() {
-                            editingIndex = index;
-                            noteController.text = note;
-                          });
-                        },
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          size: 15,
-                          color: textGrey,
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      IconButton(
-                        onPressed: () {
-                          setState(() {
-                            _item.notes.removeAt(index);
-                            if (editingIndex == index) {
-                              editingIndex = null;
-                              noteController.clear();
-                            } else if (editingIndex != null &&
-                                editingIndex! > index) {
-                              editingIndex = editingIndex! - 1;
-                            }
-                          });
-                        },
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 16,
-                          color: Colors.redAccent,
-                        ),
-                      ),
-                    ],
+          const SizedBox(height: 11),
+
+          Row(
+            children: [
+              if (_editingIndex != null) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _cancelEditing,
+                    child: const Text('Batal'),
                   ),
-                  const SizedBox(height: 9),
-                  Text(
-                    note,
-                    style: const TextStyle(
-                      color: textGrey,
-                      fontSize: 11,
-                      height: 1.55,
-                    ),
+                ),
+                const SizedBox(width: 9),
+              ],
+
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _saveNote,
+                  icon: Icon(
+                    _editingIndex == null
+                        ? Icons.add_rounded
+                        : Icons.save_outlined,
+                    size: 17,
                   ),
-                ],
+                  label: Text(
+                    _editingIndex == null
+                        ? 'Tambah Catatan'
+                        : 'Simpan Perubahan',
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: NadaColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
               ),
-            );
-          }),
+            ],
+          ),
+
+          if (_item.notes.isNotEmpty) ...[
+            const SizedBox(height: 15),
+            const Divider(color: NadaColors.surfaceOutline),
+            const SizedBox(height: 7),
+
+            ..._item.notes.asMap().entries.map((entry) {
+              return _buildNoteItem(entry.key, entry.value);
+            }),
+          ],
         ],
       ),
     );
   }
 
-  // SAVE NOTE
-  void _saveNote() {
-    final value = noteController.text.trim();
-    if (value.isEmpty) return;
+  Widget _buildNoteItem(int index, String note) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: NadaColors.surfaceTranslucent,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: NadaColors.surfaceOutline,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.notes_rounded,
+                size: 15,
+                color: NadaColors.woodBrown,
+              ),
 
-    setState(() {
-      if (editingIndex != null) {
-        _item.notes[editingIndex!] = value;
-        editingIndex = null;
-      } else {
-        _item.notes.add(value);
-      }
-      noteController.clear();
-    });
+              const SizedBox(width: 6),
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Catatan berhasil disimpan'),
-        duration: Duration(seconds: 2),
+              const Expanded(
+                child: Text(
+                  'Catatan',
+                  style: TextStyle(
+                    color: NadaColors.woodBrown,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+
+              IconButton(
+                tooltip: 'Edit catatan',
+                onPressed: () {
+                  setState(() {
+                    _editingIndex = index;
+                    _noteController.text = note;
+                  });
+                },
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 30,
+                  minHeight: 30,
+                ),
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  size: 16,
+                  color: NadaColors.primary,
+                ),
+              ),
+
+              IconButton(
+                tooltip: 'Hapus catatan',
+                onPressed: () => _deleteNote(index),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 30,
+                  minHeight: 30,
+                ),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 17,
+                  color: NadaColors.error,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 5),
+
+          Text(
+            note,
+            style: const TextStyle(
+              color: NadaColors.textBody,
+              fontSize: 11,
+              height: 1.6,
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  // REUSABLE WIDGETS
+  void _saveNote() {
+    final value = _noteController.text.trim();
+
+    if (value.isEmpty) {
+      _showMessage('Catatan tidak boleh kosong.');
+      return;
+    }
+
+    setState(() {
+      if (_editingIndex != null) {
+        _item.notes[_editingIndex!] = value;
+        _editingIndex = null;
+      } else {
+        _item.notes.add(value);
+      }
+
+      _noteController.clear();
+    });
+
+    _showMessage('Catatan berhasil disimpan.');
+  }
+
+  void _cancelEditing() {
+    setState(() {
+      _editingIndex = null;
+      _noteController.clear();
+    });
+  }
+
+  void _deleteNote(int index) {
+    setState(() {
+      _item.notes.removeAt(index);
+
+      if (_editingIndex == index) {
+        _editingIndex = null;
+        _noteController.clear();
+      } else if (_editingIndex != null &&
+          _editingIndex! > index) {
+        _editingIndex = _editingIndex! - 1;
+      }
+    });
+
+    _showMessage('Catatan berhasil dihapus.');
+  }
+
+  // JUDUL BAGIAN
   Widget _sectionTitle(String title, IconData icon) {
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 16,
-          color: primaryGreen,
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: NadaColors.primarySoft,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: NadaColors.primary,
+          ),
         ),
-        const SizedBox(width: 6),
+
+        const SizedBox(width: 10),
+
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              color: textDark,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontSize: 15,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -1238,18 +1387,24 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
+  // KARTU PUTIH
   Widget _whiteCard({required Widget child}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: NadaColors.surfaceCard,
+        borderRadius: BorderRadius.circular(NadaRadius.card),
+        border: Border.all(
+          color: NadaColors.surfaceOutline,
+        ),
+        boxShadow: NadaShadows.warmAmbient,
       ),
       child: child,
     );
   }
 
+  // KARTU BERWARNA
   Widget _coloredCard({
     required Color background,
     required IconData icon,
@@ -1257,35 +1412,20 @@ class _DetailScreenState extends State<DetailScreen> {
     required Widget child,
   }) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(NadaRadius.card),
+        border: Border.all(
+          color: NadaColors.surfaceOutline.withValues(alpha: 0.7),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                color: primaryGreen,
-                size: 17,
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: textDark,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+          _sectionTitle(title, icon),
+          const SizedBox(height: 13),
           child,
         ],
       ),
@@ -1293,61 +1433,57 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 }
 
-// QUICK INFORMATION ITEM
+// INFORMASI SINGKAT
 class _InfoItem extends StatelessWidget {
   final IconData icon;
   final String title;
   final String value;
-  final String subtitle;
 
   const _InfoItem({
     required this.icon,
     required this.title,
     required this.value,
-    required this.subtitle,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(
-          icon,
-          color: const Color(0xFF597B75),
-          size: 19,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 9,
-            color: textGrey,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      child: Column(
+        children: [
+          Icon(
+            icon,
+            size: 20,
+            color: NadaColors.woodBrown,
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            color: textDark,
+          const SizedBox(height: 7),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 9,
+              color: NadaColors.textMuted,
+            ),
           ),
-        ),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 9,
-            color: textGrey,
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: NadaColors.textPrimary,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-// MATERIAL CARD
+// KARTU BAHAN
 class _MaterialCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -1362,10 +1498,13 @@ class _MaterialCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        color: NadaColors.surfaceCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: NadaColors.surfaceOutline,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1374,30 +1513,36 @@ class _MaterialCard extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                color: primaryGreen,
-                size: 15,
+                color: NadaColors.woodBrown,
+                size: 17,
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: textDark,
+                    color: NadaColors.textPrimary,
                     fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 5),
+
+          const SizedBox(height: 8),
+
           Expanded(
             child: Text(
               description,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 9,
-                color: textGrey,
-                height: 1.4,
+                fontSize: 10,
+                color: NadaColors.textBody,
+                height: 1.45,
               ),
             ),
           ),
@@ -1407,7 +1552,7 @@ class _MaterialCard extends StatelessWidget {
   }
 }
 
-// BULLET ITEM
+// DAFTAR FUNGSI BUDAYA
 class _BulletItem extends StatelessWidget {
   final String text;
 
@@ -1418,22 +1563,28 @@ class _BulletItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.only(bottom: 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.circle,
-            color: primaryGreen,
-            size: 6,
+          Container(
+            width: 7,
+            height: 7,
+            margin: const EdgeInsets.only(top: 6),
+            decoration: const BoxDecoration(
+              color: NadaColors.tertiaryGold,
+              shape: BoxShape.circle,
+            ),
           ),
-          const SizedBox(width: 9),
+
+          const SizedBox(width: 10),
+
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
-                color: textGrey,
-                fontSize: 10,
+                color: NadaColors.textBody,
+                fontSize: 12,
                 height: 1.6,
               ),
             ),
