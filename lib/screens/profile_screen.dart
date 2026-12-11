@@ -1,12 +1,10 @@
-
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/dummy_data.dart';
+import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -17,10 +15,10 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static String _name = 'Pengguna Nada Nusantara';
-  static String _email = '';
-  static String _bio = '';
-  static Uint8List? _profileImageBytes;
+  String get _name => UserProfile().name;
+  String get _email => UserProfile().email;
+  String get _bio => UserProfile().bio;
+  Uint8List? get _profileImageBytes => UserProfile().imageBytes;
 
   final ImagePicker _imagePicker = ImagePicker();
 
@@ -91,8 +89,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
 
       setState(() {
-        _profileImageBytes = bytes;
+        UserProfile().imageBytes = bytes;
       });
+      UserProfile().notifyProfileChanged();
 
       _showMessage('Foto profil berhasil diperbarui.');
     } catch (e) {
@@ -211,8 +210,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: NadaColors.error,
                     onTap: () {
                       setState(() {
-                        _profileImageBytes = null;
+                        UserProfile().imageBytes = null;
                       });
+                      UserProfile().notifyProfileChanged();
 
                       Navigator.pop(sheetContext);
                       _showMessage('Foto profil berhasil dihapus.');
@@ -305,10 +305,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 }
 
                 setState(() {
-                  _name = newName;
-                  _email = newEmail;
-                  _bio = bioController.text.trim();
+                  UserProfile().name = newName;
+                  UserProfile().email = newEmail;
+                  UserProfile().bio = bioController.text.trim();
                 });
+                UserProfile().notifyProfileChanged();
 
                 Navigator.pop(dialogContext);
               },

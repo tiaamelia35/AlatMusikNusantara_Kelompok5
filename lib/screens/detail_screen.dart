@@ -398,37 +398,34 @@ class _DetailScreenState extends State<DetailScreen> {
               Positioned(
                 top: 14,
                 left: 14,
+                child: _heroTag(
+                  Icons.location_on_outlined,
+                  _item.province,
+                ),
+              ),
+
+              Positioned(
+                top: 14,
                 right: 14,
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: _heroTag(
-                        Icons.location_on_outlined,
-                        _item.province,
+                child: Material(
+                  color: Colors.white,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _toggleFavorite,
+                    child: Padding(
+                      padding: const EdgeInsets.all(9),
+                      child: Icon(
+                        _item.isFavorite
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        color: _item.isFavorite
+                            ? NadaColors.error
+                            : NadaColors.textMuted,
+                        size: 19,
                       ),
                     ),
-                    const Spacer(),
-                    Material(
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: _toggleFavorite,
-                        child: Padding(
-                          padding: const EdgeInsets.all(9),
-                          child: Icon(
-                            _item.isFavorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: _item.isFavorite
-                                ? NadaColors.error
-                                : NadaColors.textMuted,
-                            size: 19,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
 
@@ -513,16 +510,14 @@ class _DetailScreenState extends State<DetailScreen> {
             color: NadaColors.primary,
           ),
           const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: NadaColors.textPrimary,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: NadaColors.textPrimary,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

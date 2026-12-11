@@ -5,6 +5,7 @@ import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/search_screen.dart';
 import 'theme/nada_theme.dart';
+import 'screens/login_screen.dart';
 
 void main() {
   // Menandai 4 instrumen awal sebagai favorit sesuai desain UI
@@ -26,7 +27,7 @@ class NadaNusantaraApp extends StatelessWidget {
       title: 'Nada Nusantara',
       debugShowCheckedModeBanner: false,
       theme: NadaTheme.light(),
-      home: const MainNavigationScreen(),
+      home: const LoginScreen(),
     );
   }
 }
@@ -41,11 +42,21 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
+  void _goToProfile() {
+    setState(() {
+      _currentIndex = 3;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<Widget> screens = [
-      const HomeScreen(),
-      const SearchScreen(),
+      HomeScreen(
+        onProfileTap: _goToProfile,
+      ),
+      SearchScreen(
+        onProfileTap: _goToProfile,
+      ),
       FavoriteScreen(
         onExploreTap: () {
           setState(() {
@@ -55,6 +66,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onFavoriteChanged: () {
           setState(() {});
         },
+        onProfileTap: _goToProfile,
       ),
       const ProfileScreen(),
     ];

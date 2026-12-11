@@ -512,11 +512,17 @@ import 'package:flutter/material.dart';
 
 import '../data/dummy_data.dart';
 import '../models/instrument_model.dart';
+import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
 import 'detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  final VoidCallback? onProfileTap;
+
+  const SearchScreen({
+    super.key,
+    this.onProfileTap,
+  });
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -878,44 +884,77 @@ class _SearchScreenState extends State<SearchScreen> {
   // Header aplikasi.
   Widget _buildHeader() {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: NadaColors.primary,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: [
-              BoxShadow(
-                color: NadaColors.primary.withValues(alpha: 0.2),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: const Icon(
-            Icons.graphic_eq_rounded,
-            color: Colors.white,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Row(
           children: [
-            Text(
-              'Nada Nusantara',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: NadaColors.primary,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: NadaColors.primary.withValues(alpha: 0.2),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.graphic_eq_rounded,
+                color: Colors.white,
+                size: 22,
               ),
             ),
-            Text(
-              'Cari',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                color: NadaColors.textMuted,
-                fontWeight: FontWeight.w500,
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Nada Nusantara',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  'Cari',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    color: NadaColors.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: NadaColors.surfaceOutline, width: 1),
+              ),
+              child: const Icon(
+                Icons.notifications_none_rounded,
+                color: NadaColors.textPrimary,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 10),
+            GestureDetector(
+              onTap: widget.onProfileTap,
+              child: ValueListenableBuilder<int>(
+                valueListenable: UserProfile().changeNotifier,
+                builder: (context, _, __) {
+                  return UserProfile().buildAvatar(size: 40);
+                },
               ),
             ),
           ],

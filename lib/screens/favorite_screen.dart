@@ -2,17 +2,20 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import '../data/dummy_data.dart';
 import '../models/instrument_model.dart';
+import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
 import 'detail_screen.dart';
 
 class FavoriteScreen extends StatefulWidget {
   final VoidCallback? onExploreTap;
   final VoidCallback? onFavoriteChanged;
+  final VoidCallback? onProfileTap;
 
   const FavoriteScreen({
     super.key,
     this.onExploreTap,
     this.onFavoriteChanged,
+    this.onProfileTap,
   });
 
   @override
@@ -187,7 +190,7 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
     final favorites = _favoriteInstruments;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FF),
+      backgroundColor: NadaColors.canvas,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -421,18 +424,13 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: NadaColors.tertiaryGold, width: 2),
-                image: const DecorationImage(
-                  image: NetworkImage(
-                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-                  ),
-                  fit: BoxFit.cover,
-                ),
+            GestureDetector(
+              onTap: widget.onProfileTap,
+              child: ValueListenableBuilder<int>(
+                valueListenable: UserProfile().changeNotifier,
+                builder: (context, _, __) {
+                  return UserProfile().buildAvatar(size: 40);
+                },
               ),
             ),
           ],
