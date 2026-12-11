@@ -1,6 +1,13 @@
+
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../data/dummy_data.dart';
+import '../theme/nada_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -10,16 +17,12 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const Color primaryGreen = Color(0xFF124C39);
-  static const Color lightGreen = Color(0xFFD5F5E5);
-  static const Color backgroundColor = Color(0xFFF7F9FD);
-  static const Color textColor = Color(0xFF202B36);
+  static String _name = 'Pengguna Nada Nusantara';
+  static String _email = '';
+  static String _bio = '';
+  static Uint8List? _profileImageBytes;
 
-  // Data profil tetap tersedia saat berpindah tab selama aplikasi berjalan.
-  static String _name = 'Arga Pradipta';
-  static String _email = 'arga.pradipta@mahasiswa.ac.id';
-  static String _description =
-      'Mahasiswa Etnomusikologi & Pengembang Flutter';
+  final ImagePicker _imagePicker = ImagePicker();
 
   int get _favoriteCount =>
       DummyData.instruments.where((item) => item.isFavorite).length;
@@ -27,20 +30,221 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int get _regionCount =>
       DummyData.instruments.map((item) => item.province).toSet().length;
 
+  @override
+  void initState() {
+    super.initState();
+    _recoverLostImage();
+  }
+
+  // Memulihkan foto jika Android menutup aplikasi
+  // ketika galeri atau kamera sedang dibuka.
+  Future<void> _recoverLostImage() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+
+    try {
+      final LostDataResponse response =
+      await _imagePicker.retrieveLostData();
+
+      if (!mounted || response.isEmpty) return;
+
+      final files = response.files;
+
+      if (files != null && files.isNotEmpty) {
+        await _updateProfileImage(files.first);
+      } else if (response.exception != null) {
+        debugPrint(
+          'Gagal memulihkan foto: ${response.exception}',
+        );
+      }
+    } catch (e) {
+      debugPrint('Recovery foto: $e');
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  // Menyimpan hasil foto sebagai bytes agar bisa ditampilkan
+  // dengan Image.memory, termasuk saat aplikasi dijalankan di Web.
+  Future<void> _updateProfileImage(XFile image) async {
+    try {
+      final Uint8List bytes = await image.readAsBytes();
+
+      if (bytes.isEmpty) {
+        _showMessage('Foto tidak dapat dibaca.');
+        return;
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _profileImageBytes = bytes;
+      });
+
+      _showMessage('Foto profil berhasil diperbarui.');
+    } catch (e) {
+      debugPrint('Gagal membaca foto: $e');
+      _showMessage('Foto gagal dimuat. Silakan coba lagi.');
+    }
+  }
+
+  // Mengambil foto dari kamera atau galeri.
+  Future<void> _pickProfileImage(ImageSource source) async {
+    try {
+      if (!_imagePicker.supportsImageSource(source)) {
+        _showMessage(
+          source == ImageSource.camera
+              ? 'Kamera tidak tersedia pada perangkat ini.'
+              : 'Galeri tidak tersedia pada perangkat ini.',
+        );
+        return;
+      }
+
+      final XFile? image = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1200,
+        maxHeight: 1200,
+        imageQuality: 85,
+      );
+
+      // Pengguna menekan tombol batal.
+      if (image == null) return;
+
+      await _updateProfileImage(image);
+    } on PlatformException catch (e) {
+      debugPrint('Image picker error: ${e.code} - ${e.message}');
+
+      switch (e.code) {
+        case 'camera_access_denied':
+          _showMessage('Akses kamera ditolak. Periksa izin kamera.');
+          break;
+        case 'photo_access_denied':
+        case 'photo_access_denied_limited':
+          _showMessage('Akses galeri ditolak. Periksa izin foto.');
+          break;
+        case 'no_available_camera':
+          _showMessage('Kamera tidak ditemukan pada perangkat.');
+          break;
+        default:
+          _showMessage('Tidak dapat membuka foto. Coba lagi.');
+      }
+    } on MissingPluginException catch (e) {
+      debugPrint('Image picker belum terdaftar: $e');
+      _showMessage(
+        'Fitur foto belum siap. Jalankan ulang aplikasi.',
+      );
+    } catch (e) {
+      debugPrint('Kesalahan memilih foto: $e');
+      _showMessage('Terjadi kesalahan saat memilih foto.');
+    }
+  }
+
+  // Pilihan kamera, galeri, dan hapus foto.
+  Future<void> _showPhotoOptions() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: NadaColors.canvas,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(NadaRadius.sheetTop),
+        ),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: NadaColors.surfaceOutline,
+                    borderRadius: BorderRadius.circular(
+                      NadaRadius.pill,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Foto Profil',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+
+                _PhotoOptionTile(
+                  icon: Icons.camera_alt_outlined,
+                  title: 'Ambil Foto',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _pickProfileImage(ImageSource.camera);
+                  },
+                ),
+
+                _PhotoOptionTile(
+                  icon: Icons.photo_library_outlined,
+                  title: 'Pilih dari Galeri',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _pickProfileImage(ImageSource.gallery);
+                  },
+                ),
+
+                if (_profileImageBytes != null)
+                  _PhotoOptionTile(
+                    icon: Icons.delete_outline_rounded,
+                    title: 'Hapus Foto',
+                    color: NadaColors.error,
+                    onTap: () {
+                      setState(() {
+                        _profileImageBytes = null;
+                      });
+
+                      Navigator.pop(sheetContext);
+                      _showMessage('Foto profil berhasil dihapus.');
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // Dialog edit profil.
   Future<void> _showEditProfileDialog() async {
     final nameController = TextEditingController(text: _name);
     final emailController = TextEditingController(text: _email);
-    final descriptionController =
-    TextEditingController(text: _description);
+    final bioController = TextEditingController(text: _bio);
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(NadaRadius.card),
           ),
-          title: const Text('Edit Profil'),
+          title: Text(
+            'Edit Profil',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -50,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
                     labelText: 'Nama',
-                    prefixIcon: Icon(Icons.person_outline),
+                    prefixIcon: Icon(Icons.person_outline_rounded),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -59,17 +263,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
                     labelText: 'Email',
-                    prefixIcon: Icon(Icons.email_outlined),
+                    prefixIcon: Icon(Icons.mail_outline_rounded),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
-                  controller: descriptionController,
+                  controller: bioController,
                   textCapitalization: TextCapitalization.sentences,
                   maxLines: 2,
                   decoration: const InputDecoration(
-                    labelText: 'Deskripsi profil',
-                    prefixIcon: Icon(Icons.info_outline),
+                    labelText: 'Bio',
+                    prefixIcon: Icon(Icons.edit_note_rounded),
                   ),
                 ),
               ],
@@ -77,40 +281,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Batal'),
             ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryGreen,
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: NadaColors.primary,
                 foregroundColor: Colors.white,
               ),
               onPressed: () {
                 final newName = nameController.text.trim();
                 final newEmail = emailController.text.trim();
 
-                if (newName.isEmpty ||
-                    newEmail.isEmpty ||
+                if (newName.isEmpty) {
+                  _showMessage('Nama tidak boleh kosong.');
+                  return;
+                }
+
+                if (newEmail.isNotEmpty &&
                     !newEmail.contains('@')) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Nama dan email harus diisi dengan benar.',
-                      ),
-                    ),
-                  );
+                  _showMessage('Format email tidak valid.');
                   return;
                 }
 
                 setState(() {
                   _name = newName;
                   _email = newEmail;
-                  _description =
-                  descriptionController.text.trim().isEmpty
-                      ? 'Pengguna Nada Nusantara'
-                      : descriptionController.text.trim();
+                  _bio = bioController.text.trim();
                 });
 
                 Navigator.pop(dialogContext);
@@ -124,185 +321,159 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     nameController.dispose();
     emailController.dispose();
-    descriptionController.dispose();
+    bioController.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: NadaColors.canvas,
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildProfileCard(),
-                    const SizedBox(height: 24),
-                    _buildAboutSection(),
-                  ],
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(
+            NadaSpacing.pageMargin,
+            12,
+            NadaSpacing.pageMargin,
+            28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(),
+              const SizedBox(height: 26),
+
+              Text(
+                'Profil Saya',
+                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                  fontSize: 25,
                 ),
               ),
-            ),
-          ],
+
+              const SizedBox(height: 4),
+
+              Text(
+                'Atur informasi dan foto profil.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: NadaColors.textMuted,
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              _buildProfileCard(),
+
+              const SizedBox(height: 16),
+
+              _buildAboutCard(),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 14, 24, 8),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: primaryGreen,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: const Icon(
-              Icons.graphic_eq_rounded,
-              color: Colors.white,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Nada Nusantara',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: primaryGreen,
-                ),
-              ),
-              Text(
-                'Profil Pengguna',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: textColor,
-                ),
+    return Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: NadaColors.primary,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                color: NadaColors.primary.withValues(alpha: 0.18),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
-          const Spacer(),
-          CircleAvatar(
-            radius: 19,
-            backgroundColor: lightGreen,
-            child: const Icon(
-              Icons.person,
-              color: primaryGreen,
-              size: 23,
-            ),
+          child: const Icon(
+            Icons.graphic_eq_rounded,
+            color: Colors.white,
+            size: 22,
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Nada Nusantara',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              'Profil',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: NadaColors.textMuted,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
   Widget _buildProfileCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: NadaColors.surfaceCard,
+        borderRadius: BorderRadius.circular(NadaRadius.card),
+        border: Border.all(color: NadaColors.surfaceOutline),
+        boxShadow: NadaShadows.warmAmbient,
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFFB9EBD2),
-                    width: 3,
-                  ),
-                ),
-                child: const CircleAvatar(
-                  radius: 39,
-                  backgroundColor: Color(0xFFE5EEE8),
-                  child: Icon(
-                    Icons.person,
-                    size: 49,
-                    color: primaryGreen,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _email,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.blueGrey,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE2F4ED),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        _description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: primaryGreen,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          _buildAvatar(),
+
+          const SizedBox(height: 14),
+
+          Text(
+            _name,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+            ),
           ),
+
+          const SizedBox(height: 4),
+
+          Text(
+            _email.isEmpty ? 'Email belum ditambahkan' : _email,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: NadaColors.textMuted,
+            ),
+          ),
+
+          if (_bio.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              _bio,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: NadaColors.textBody,
+              ),
+            ),
+          ],
+
           const SizedBox(height: 20),
+
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 13),
+            padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F3FC),
-              borderRadius: BorderRadius.circular(12),
+              color: NadaColors.surfaceTranslucent,
+              borderRadius: BorderRadius.circular(NadaRadius.md),
+              border: Border.all(color: NadaColors.surfaceOutline),
             ),
             child: Row(
               children: [
@@ -312,11 +483,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     label: 'Instrumen',
                   ),
                 ),
+                Container(
+                  width: 1,
+                  height: 34,
+                  color: NadaColors.surfaceOutline,
+                ),
                 Expanded(
                   child: _StatItem(
                     number: '$_favoriteCount',
                     label: 'Favorit',
                   ),
+                ),
+                Container(
+                  width: 1,
+                  height: 34,
+                  color: NadaColors.surfaceOutline,
                 ),
                 Expanded(
                   child: _StatItem(
@@ -327,27 +508,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+
           const SizedBox(height: 18),
+
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
+            child: FilledButton.icon(
               onPressed: _showEditProfileDialog,
-              icon: const Icon(
-                Icons.edit,
-                size: 17,
-              ),
+              icon: const Icon(Icons.edit_outlined, size: 18),
               label: const Text('Edit Profil'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryGreen,
+              style: FilledButton.styleFrom(
+                backgroundColor: NadaColors.primary,
                 foregroundColor: Colors.white,
-                elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  borderRadius: BorderRadius.circular(NadaRadius.pill),
                 ),
               ),
             ),
@@ -357,62 +532,164 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildAboutSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  // Tampilan foto profil.
+  Widget _buildAvatar() {
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
-        const Row(
-          children: [
-            Icon(
-              Icons.info_outline_rounded,
-              color: primaryGreen,
-              size: 21,
-            ),
-            SizedBox(width: 8),
-            Text(
-              'Tentang Nada Nusantara',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: textColor,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 13),
         Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: NadaColors.tertiaryGold,
+              width: 2,
+            ),
           ),
-          child: const Column(
-            children: [
-              _AboutRow(
-                label: 'Versi Aplikasi',
-                value: 'v1.0.0',
+          child: GestureDetector(
+            onTap: _showPhotoOptions,
+            child: ClipOval(
+              child: SizedBox(
+                width: 104,
+                height: 104,
+                child: _profileImageBytes == null
+                    ? Container(
+                  color: NadaColors.surfaceTranslucent,
+                  child: const Icon(
+                    Icons.person_rounded,
+                    size: 58,
+                    color: NadaColors.primary,
+                  ),
+                )
+                    : Image.memory(
+                  _profileImageBytes!,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: NadaColors.surfaceTranslucent,
+                      child: const Icon(
+                        Icons.person_rounded,
+                        size: 58,
+                        color: NadaColors.primary,
+                      ),
+                    );
+                  },
+                ),
               ),
-              _AboutRow(
-                label: 'Platform',
-                value: 'Flutter & Dart',
+            ),
+          ),
+        ),
+
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: Material(
+            color: NadaColors.primary,
+            shape: const CircleBorder(),
+            child: InkWell(
+              onTap: _showPhotoOptions,
+              customBorder: const CircleBorder(),
+              child: const Padding(
+                padding: EdgeInsets.all(9),
+                child: Icon(
+                  Icons.camera_alt_rounded,
+                  color: Colors.white,
+                  size: 17,
+                ),
               ),
-              _AboutRow(
-                label: 'Konten',
-                value: 'Ensiklopedia Alat Musik Nusantara',
-              ),
-              _AboutRow(
-                label: 'Fitur',
-                value: 'Informasi alat musik dan pemutar audio',
-              ),
-            ],
+            ),
           ),
         ),
       ],
     );
   }
+
+  Widget _buildAboutCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: NadaColors.surfaceCard,
+        borderRadius: BorderRadius.circular(NadaRadius.card),
+        border: Border.all(color: NadaColors.surfaceOutline),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: NadaColors.primarySoft,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(
+              Icons.music_note_rounded,
+              color: NadaColors.primary,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Nada Nusantara',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Informasi alat musik tradisional dari berbagai daerah di Indonesia.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: NadaColors.textMuted,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
+// Pilihan kamera dan galeri.
+class _PhotoOptionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _PhotoOptionTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.color = NadaColors.textPrimary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: Icon(icon, color: color),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+// Statistik profil.
 class _StatItem extends StatelessWidget {
   final String number;
   final String label;
@@ -428,64 +705,20 @@ class _StatItem extends StatelessWidget {
       children: [
         Text(
           number,
-          style: const TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF214D43),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: NadaColors.primaryDeep,
+            fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 3),
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 11,
-            color: Color(0xFF39434B),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: NadaColors.textMuted,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],
-    );
-  }
-}
-
-class _AboutRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _AboutRow({
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 5,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF414A50),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 6,
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF30383D),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
