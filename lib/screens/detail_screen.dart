@@ -31,6 +31,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   bool isPlaying = false;
   bool isAudioReady = false;
+  bool isCompleted = false;
   int? editingIndex;
 
   Duration audioDuration = Duration.zero;
@@ -79,6 +80,7 @@ class _DetailScreenState extends State<DetailScreen> {
       setState(() {
         isPlaying = false;
         audioPosition = Duration.zero;
+        isCompleted = true;
       });
     });
 
@@ -126,15 +128,30 @@ class _DetailScreenState extends State<DetailScreen> {
       if (isPlaying) {
         await audioPlayer.pause();
       } else {
-        if (audioDuration > Duration.zero &&
-            audioPosition >= audioDuration) {
+        // Jika lagu sudah selesai, mulai lagi dari awal.
+        if (isCompleted ||
+            (audioDuration > Duration.zero &&
+                audioPosition >= audioDuration)) {
           await audioPlayer.seek(Duration.zero);
+          isCompleted = false;
+
+          if (mounted) {
+            setState(() {
+              audioPosition = Duration.zero;
+            });
+          }
         }
 
         await audioPlayer.resume();
       }
     } catch (e) {
       debugPrint('Playback error: $e');
+
+      if (mounted) {
+        setState(() {
+          audioError = 'Audio tidak dapat diputar. Coba tekan play lagi.';
+        });
+      }
     }
   }
 

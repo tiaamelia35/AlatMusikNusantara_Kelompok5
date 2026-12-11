@@ -189,6 +189,28 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _openDetail(InstrumentModel instrument) async {
+    // Jeda audio Beranda supaya tidak bertumpuk dengan audio Detail.
+    if (_isPlaying) {
+      await _audioPlayer.pause();
+    }
+
+    if (!mounted) return;
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DetailScreen(
+          instrument: instrument,
+          onFavoriteChanged: () {
+            if (mounted) setState(() {});
+          },
+        ),
+      ),
+    );
+
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1288,203 +1310,206 @@ class _HomeScreenState extends State<HomeScreen> {
     final isPlayingThis = _playingInstrument?.id == item.id && _isPlaying;
     final hasAudio = item.audioUrl.isNotEmpty;
 
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isPlayingThis ? NadaColors.primary : NadaColors.surfaceOutline,
-          width: isPlayingThis ? 1.5 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+    return GestureDetector(
+      onTap: () => _openDetail(item),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isPlayingThis ? NadaColors.primary : NadaColors.surfaceOutline,
+            width: isPlayingThis ? 1.5 : 1,
           ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 82,
-                  height: 82,
-                  child: InstrumentImageView(
-                    imageUrl: item.imageUrl,
-                    instrumentName: item.name,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
                     width: 82,
                     height: 82,
+                    child: InstrumentImageView(
+                      imageUrl: item.imageUrl,
+                      instrumentName: item.name,
+                      width: 82,
+                      height: 82,
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                bottom: 4,
-                right: 4,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.remove_red_eye_rounded,
-                        size: 9,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${item.viewCount}',
-                        style: const TextStyle(
+                Positioned(
+                  bottom: 4,
+                  right: 4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.remove_red_eye_rounded,
+                          size: 9,
                           color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w500,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.category.toUpperCase(),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    color: NadaColors.textMuted,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: NadaColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_rounded,
-                      size: 12,
-                      color: NadaColors.woodBrown,
-                    ),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: Text(
-                        item.province,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: NadaColors.woodBrown,
-                          fontWeight: FontWeight.w500,
+                        const SizedBox(width: 3),
+                        Text(
+                          '${item.viewCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  item.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: NadaColors.textBody,
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              GestureDetector(
-                onTap: () => _toggleFavorite(item),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2, right: 2),
-                  child: Icon(
-                    item.isFavorite
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    color: item.isFavorite
-                        ? Colors.redAccent
-                        : NadaColors.textMuted.withValues(alpha: 0.6),
-                    size: 18,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.category.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: NadaColors.textMuted,
+                      letterSpacing: 0.4,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 22),
-              // Tombol Dengar / Jeda
-              GestureDetector(
-                onTap: () => _playOrPauseInstrument(item),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isPlayingThis
-                        ? NadaColors.primary
-                        : (hasAudio
-                        ? const Color(0xFFD1E7DD)
-                        : const Color(0xFFE9E6E0)),
-                    borderRadius: BorderRadius.circular(NadaRadius.pill),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: NadaColors.textPrimary,
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  const SizedBox(height: 2),
+                  Row(
                     children: [
-                      Icon(
-                        isPlayingThis
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        size: 13,
-                        color: isPlayingThis
-                            ? Colors.white
-                            : (hasAudio
-                            ? NadaColors.primaryDeep
-                            : NadaColors.textMuted),
+                      const Icon(
+                        Icons.location_on_rounded,
+                        size: 12,
+                        color: NadaColors.woodBrown,
                       ),
                       const SizedBox(width: 3),
-                      Text(
-                        isPlayingThis ? 'Jeda' : 'Dengar',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Text(
+                          item.province,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: NadaColors.woodBrown,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: NadaColors.textBody,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                GestureDetector(
+                  onTap: () => _toggleFavorite(item),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2, right: 2),
+                    child: Icon(
+                      item.isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      color: item.isFavorite
+                          ? Colors.redAccent
+                          : NadaColors.textMuted.withValues(alpha: 0.6),
+                      size: 18,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                // Tombol Dengar / Jeda
+                GestureDetector(
+                  onTap: () => _playOrPauseInstrument(item),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isPlayingThis
+                          ? NadaColors.primary
+                          : (hasAudio
+                          ? const Color(0xFFD1E7DD)
+                          : const Color(0xFFE9E6E0)),
+                      borderRadius: BorderRadius.circular(NadaRadius.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isPlayingThis
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 13,
                           color: isPlayingThis
                               ? Colors.white
                               : (hasAudio
                               ? NadaColors.primaryDeep
                               : NadaColors.textMuted),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 3),
+                        Text(
+                          isPlayingThis ? 'Jeda' : 'Dengar',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isPlayingThis
+                                ? Colors.white
+                                : (hasAudio
+                                ? NadaColors.primaryDeep
+                                : NadaColors.textMuted),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
