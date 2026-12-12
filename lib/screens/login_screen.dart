@@ -1,7 +1,9 @@
+
 import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
 import '../main.dart';
+import '../data/dummy_data.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -28,6 +30,13 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  // Mengosongkan semua favorit dari sesi sebelumnya.
+  void _resetFavorites() {
+    for (final item in DummyData.instruments) {
+      item.isFavorite = false;
+    }
+  }
+
   void _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -39,7 +48,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted) return;
 
-    // Simpan username dan email ke profil
+    _resetFavorites();
+
+    // Simpan username dan email ke profil.
     UserProfile().name = _usernameController.text.trim();
     UserProfile().email = _emailController.text.trim();
     UserProfile().notifyProfileChanged();
@@ -65,6 +76,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _handleGuestLogin() {
+    _resetFavorites();
+
     // Profil tetap kosong saat masuk sebagai tamu.
     UserProfile().name = '';
     UserProfile().email = '';
@@ -291,6 +304,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     );
                     return;
                   }
+
+                  _resetFavorites();
 
                   UserProfile().name = name;
                   UserProfile().email = email;

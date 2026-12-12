@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'data/dummy_data.dart';
 import 'screens/favorite_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
@@ -8,13 +7,6 @@ import 'theme/nada_theme.dart';
 import 'screens/login_screen.dart';
 
 void main() {
-  // Menandai 4 instrumen awal sebagai favorit sesuai desain UI
-  for (final item in DummyData.instruments) {
-    if (['Sasando', 'Angklung', 'Sampe', 'Gamelan'].contains(item.name)) {
-      item.isFavorite = true;
-    }
-  }
-
   runApp(const NadaNusantaraApp());
 }
 
