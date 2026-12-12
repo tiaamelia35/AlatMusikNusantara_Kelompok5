@@ -201,11 +201,9 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Header Atas
               _buildTopHeader(context),
               const SizedBox(height: 18),
 
-              // 2. Badge KOLEKSI KURASI & Jumlah Instrumen
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -250,7 +248,6 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
               ),
               const SizedBox(height: 8),
 
-              // 3. Judul & Subjudul Halaman
               Text(
                 'Favorit Saya',
                 style: Theme.of(context).textTheme.headlineLarge?.copyWith(
@@ -270,7 +267,6 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
               ),
               const SizedBox(height: 18),
 
-              // 4. Filter Chips Horizontal
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -291,7 +287,6 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
               ),
               const SizedBox(height: 18),
 
-              // 5. Daftar Kartu Favorit atau Tampilan Kosong
               if (favorites.isEmpty)
                 _buildEmptyStateCard()
               else
@@ -310,7 +305,6 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
 
               const SizedBox(height: 24),
 
-              // 6. Tombol CTA Bawah "Jelajahi Katalog Baru"
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -407,33 +401,14 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
             ),
           ],
         ),
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: NadaColors.surfaceOutline, width: 1),
-              ),
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                color: NadaColors.textPrimary,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              onTap: widget.onProfileTap,
-              child: ValueListenableBuilder<int>(
-                valueListenable: UserProfile().changeNotifier,
-                builder: (context, _, __) {
-                  return UserProfile().buildAvatar(size: 40);
-                },
-              ),
-            ),
-          ],
+        GestureDetector(
+          onTap: widget.onProfileTap,
+          child: ValueListenableBuilder<int>(
+            valueListenable: UserProfile().changeNotifier,
+            builder: (context, _, __) {
+              return UserProfile().buildAvatar(size: 40);
+            },
+          ),
         ),
       ],
     );
@@ -510,7 +485,6 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Thumbnail Foto Instrumen + Badge Wilayah Pojok Kanan Bawah
               Stack(
                 children: [
                   ClipRRect(
@@ -558,7 +532,6 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
               ),
               const SizedBox(width: 12),
 
-              // Detail Teks & Tombol Hati
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,7 +574,6 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
                             ],
                           ),
                         ),
-                        // Tombol Hati untuk Menghapus dari Favorit
                         InkWell(
                           onTap: () => _removeFavorite(item),
                           borderRadius: BorderRadius.circular(20),
@@ -702,7 +674,6 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
 
           const SizedBox(height: 12),
 
-          // Audio Player Pill Bar dengan Waveform Visualizer
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(

@@ -931,33 +931,14 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ],
         ),
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: NadaColors.surfaceOutline, width: 1),
-              ),
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                color: NadaColors.textPrimary,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              onTap: widget.onProfileTap,
-              child: ValueListenableBuilder<int>(
-                valueListenable: UserProfile().changeNotifier,
-                builder: (context, _, __) {
-                  return UserProfile().buildAvatar(size: 40);
-                },
-              ),
-            ),
-          ],
+        GestureDetector(
+          onTap: widget.onProfileTap,
+          child: ValueListenableBuilder<int>(
+            valueListenable: UserProfile().changeNotifier,
+            builder: (context, _, __) {
+              return UserProfile().buildAvatar(size: 40);
+            },
+          ),
         ),
       ],
     );

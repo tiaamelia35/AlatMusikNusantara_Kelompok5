@@ -324,40 +324,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          // Actions: Notification + Avatar
+          // Notification Bell + Profile Avatar
           Row(
             children: [
-              Stack(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: NadaColors.surfaceOutline, width: 1),
-                    ),
-                    child: const Icon(
-                      Icons.notifications_none_rounded,
-                      color: NadaColors.textPrimary,
-                      size: 22,
-                    ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.redAccent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 10),
               GestureDetector(
                 onTap: widget.onProfileTap,
                 child: ValueListenableBuilder<int>(
