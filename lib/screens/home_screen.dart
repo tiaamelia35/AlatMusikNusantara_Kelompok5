@@ -5,6 +5,9 @@ import '../models/instrument_model.dart';
 import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
 import 'detail_screen.dart';
+import 'favorite_screen.dart';
+import 'about_screen.dart';
+import 'guide_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onProfileTap;
@@ -19,6 +22,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _catalogKey = GlobalKey();
   String _selectedFilter = 'Semua';
   bool _isSortedAlphabetically = false;
 
@@ -78,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _audioPlayer.dispose();
     super.dispose();
   }
@@ -225,6 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
+                controller: _scrollController,
                 physics: const BouncingScrollPhysics(),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,9 +258,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     const SizedBox(height: 28),
                     // 6. Katalog Nusantara List
-                    _buildKatalogNusantaraSection(context),
+                    KeyedSubtree(
+                      key: _catalogKey,
+                      child: _buildKatalogNusantaraSection(context),
+                    ),
 
                     const SizedBox(height: 32),
+
+// 7. Footer
+                    _buildFooter(context),
+
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
@@ -1562,6 +1577,279 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  void _scrollToHome() {
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  void _scrollToCatalog() {
+    final targetContext = _catalogKey.currentContext;
+
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
+        alignment: 0,
+      );
+    }
+  }
+
+  void _openFavorite() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const FavoriteScreen(),
+      ),
+    );
+  }
+
+  void _openAbout() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AboutScreen(),
+      ),
+    );
+  }
+
+  void _openGuide() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const GuideScreen(),
+      ),
+    );
+  }
+
+
+  Widget _buildFooter(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(22, 28, 22, 20),
+      decoration: const BoxDecoration(
+        color: Color(0xFF1E3F30),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.graphic_eq_rounded,
+                  color: Color(0xFFE6C98C),
+                  size: 25,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Nada Nusantara',
+                    style: TextStyle(
+                      color: Color(0xFFE6C98C),
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Kenali Bunyi, Lestarikan Budaya',
+                    style: TextStyle(
+                      color: Color(0xFFD0E1D4),
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          const Text(
+            'Jelajahi kekayaan alat musik tradisional Indonesia '
+                'dan kenali keunikan budaya Nusantara.',
+            style: TextStyle(
+              color: Color(0xFFD0E1D4),
+              fontSize: 12,
+              height: 1.6,
+            ),
+          ),
+
+          const SizedBox(height: 26),
+
+          const Text(
+            'JELAJAHI',
+            style: TextStyle(
+              color: Color(0xFFE6C98C),
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          _buildFooterLink(
+            Icons.home_rounded,
+            'Beranda',
+            _scrollToHome,
+          ),
+          _buildFooterLink(
+            Icons.library_music_rounded,
+            'Katalog Alat Musik',
+            _scrollToCatalog,
+          ),
+          _buildFooterLink(
+            Icons.favorite_rounded,
+            'Favorit Saya',
+            _openFavorite,
+          ),
+
+          const SizedBox(height: 20),
+
+          const Text(
+            'INFORMASI',
+            style: TextStyle(
+              color: Color(0xFFE6C98C),
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          _buildFooterLink(
+            Icons.info_outline_rounded,
+            'Tentang Kami',
+            _openAbout,
+          ),
+          _buildFooterLink(
+            Icons.menu_book_rounded,
+            'Panduan Aplikasi',
+            _openGuide,
+          ),
+
+          const SizedBox(height: 22),
+
+          Container(
+            height: 1,
+            color: Colors.white.withValues(alpha: 0.2),
+          ),
+
+          const SizedBox(height: 16),
+
+          const Center(
+            child: Text(
+              '© 2026 Nada Nusantara',
+              style: TextStyle(
+                color: Color(0xFFD0E1D4),
+                fontSize: 10,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Center(
+            child: Text(
+              'Melestarikan budaya melalui teknologi',
+              style: TextStyle(
+                color: Color(0xFFD0E1D4),
+                fontSize: 10,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFooterLink(
+      IconData icon,
+      String title,
+      VoidCallback onTap,
+      ) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: const Color(0xFFD0E1D4),
+              size: 18,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: Color(0xFFD0E1D4),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: Color(0xFFE6C98C),
+              size: 18,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFooterColumn(String title, List<String> items) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFFE6C98C),
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...items.map(
+                (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Text(
+                item,
+                style: const TextStyle(
+                  color: Color(0xFFD0E1D4),
+                  fontSize: 10,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
 
 
   /// Floating Mini Audio Player Bar

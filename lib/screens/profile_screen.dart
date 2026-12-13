@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-
 import '../data/dummy_data.dart';
 import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
@@ -104,15 +103,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Mengambil foto dari kamera atau galeri.
   Future<void> _pickProfileImage(ImageSource source) async {
     try {
-      if (!_imagePicker.supportsImageSource(source)) {
-        _showMessage(
-          source == ImageSource.camera
-              ? 'Kamera tidak tersedia pada perangkat ini.'
-              : 'Galeri tidak tersedia pada perangkat ini.',
-        );
-        return;
-      }
-
       final XFile? image = await _imagePicker.pickImage(
         source: source,
         maxWidth: 1200,
@@ -326,41 +316,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     bioController.dispose();
   }
 
-  Future<void> _handleLogout() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text('Konfirmasi Logout'),
-        content: const Text(
-          'Apakah Anda yakin ingin keluar dari akun?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: NadaColors.error,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Ya, Logout'),
-          ),
-        ],
-      ),
-    );
 
-    if (confirm == true && mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => const LoginScreen(),
-        ),
-            (route) => false,
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -407,19 +363,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 20),
 
+              // Tombol Keluar / Logout
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: _handleLogout,
+                  onPressed: _showLogoutConfirmDialog,
                   icon: const Icon(Icons.logout_rounded, size: 19),
-                  label: const Text('Logout'),
+                  label: const Text(
+                    'Keluar',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: NadaColors.error,
-                    overlayColor: NadaColors.error,
-                    side: BorderSide(
-                      color: NadaColors.error,
-                      width: 1,
-                    ),
+                    side: const BorderSide(color: NadaColors.error, width: 1.2),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(NadaRadius.pill),
@@ -432,6 +391,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showLogoutConfirmDialog() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text(
+          'Konfirmasi Keluar',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        content: const Text(
+          'Apakah Anda yakin ingin keluar dari akun Anda?',
+          style: TextStyle(fontSize: 13, color: NadaColors.textBody),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: NadaColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Ya, Keluar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => const LoginScreen(),
+        ),
+        (route) => false,
+      );
+    }
   }
 
   Widget _buildHeader() {
