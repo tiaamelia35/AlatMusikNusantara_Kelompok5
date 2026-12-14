@@ -1767,7 +1767,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 4),
           const Center(
             child: Text(
-              'Melestarikan budaya melalui teknologi',
+              'Menjelajahi Budaya Nasional Dengan Mudah',
               style: TextStyle(
                 color: Color(0xFFD0E1D4),
                 fontSize: 10,
@@ -1817,38 +1817,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildFooterColumn(String title, List<String> items) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: Color(0xFFE6C98C),
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...items.map(
-                (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: Text(
-                item,
-                style: const TextStyle(
-                  color: Color(0xFFD0E1D4),
-                  fontSize: 10,
-                  height: 1.4,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+
 
 
 

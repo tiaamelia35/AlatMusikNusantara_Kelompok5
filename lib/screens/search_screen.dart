@@ -883,11 +883,24 @@ class _SearchScreenState extends State<SearchScreen> {
 
   // Header aplikasi.
   Widget _buildHeader() {
+    final canPop = Navigator.canPop(context);
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Row(
           children: [
+            if (canPop) ...[
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: NadaColors.textPrimary,
+                ),
+                tooltip: 'Kembali',
+              ),
+              const SizedBox(width: 4),
+            ],
             Container(
               width: 38,
               height: 38,

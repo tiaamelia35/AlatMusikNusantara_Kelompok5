@@ -697,114 +697,103 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Widget _buildAudioControls(
-      double progress,
-      double currentMilliseconds,
-      ) {
-    return Column(
+    double progress,
+    double currentMilliseconds,
+  ) {
+    return Row(
       children: [
-        Row(
-          children: [
-            InkWell(
-              onTap: _toggleAudio,
-              borderRadius: BorderRadius.circular(50),
-              child: Container(
-                width: 46,
-                height: 46,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE5EFE5),
-                  shape: BoxShape.circle,
+        InkWell(
+          onTap: _toggleAudio,
+          borderRadius: BorderRadius.circular(50),
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE5EFE5),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              _isPlaying
+                  ? Icons.pause_rounded
+                  : Icons.play_arrow_rounded,
+              color: NadaColors.primaryDeep,
+              size: 29,
+            ),
+          ),
+        ),
+
+        const SizedBox(width: 14),
+
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SliderTheme(
+                data: SliderThemeData(
+                  trackHeight: 3,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 12,
+                  ),
+                  activeTrackColor: NadaColors.tertiaryGold,
+                  inactiveTrackColor: Colors.white30,
+                  thumbColor: NadaColors.tertiaryGold,
                 ),
-                child: Icon(
-                  _isPlaying
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
-                  color: NadaColors.primaryDeep,
-                  size: 29,
+                child: Slider(
+                  min: 0,
+                  max: _audioDuration.inMilliseconds > 0
+                      ? _audioDuration.inMilliseconds.toDouble()
+                      : 1,
+                  value: currentMilliseconds,
+                  onChanged: _audioDuration.inMilliseconds > 0
+                      ? (value) {
+                          setState(() {
+                            _audioPosition = Duration(
+                              milliseconds: value.round(),
+                            );
+                          });
+                        }
+                      : null,
+                  onChangeEnd: _audioDuration.inMilliseconds > 0
+                      ? _seekAudio
+                      : null,
                 ),
               ),
-            ),
-
-            const SizedBox(width: 14),
-
-            Expanded(
-              child: Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 5,
-                      backgroundColor: Colors.white24,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        NadaColors.tertiaryGold,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _formatDuration(_audioPosition),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-
-                  const SizedBox(height: 9),
-
-                  SliderTheme(
-                    data: const SliderThemeData(
-                      trackHeight: 2,
-                      thumbShape: RoundSliderThumbShape(
-                        enabledThumbRadius: 5,
-                      ),
-                      overlayShape: RoundSliderOverlayShape(
-                        overlayRadius: 10,
+                    Text(
+                      _audioDuration > Duration.zero
+                          ? _formatDuration(_audioDuration)
+                          : _item.duration,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    child: Slider(
-                      min: 0,
-                      max: _audioDuration.inMilliseconds > 0
-                          ? _audioDuration.inMilliseconds.toDouble()
-                          : 1,
-                      value: currentMilliseconds,
-                      activeColor: NadaColors.tertiaryGold,
-                      inactiveColor: Colors.white30,
-                      onChanged: _audioDuration.inMilliseconds > 0
-                          ? (value) {
-                        setState(() {
-                          _audioPosition = Duration(
-                            milliseconds: value.round(),
-                          );
-                        });
-                      }
-                          : null,
-                      onChangeEnd: _audioDuration.inMilliseconds > 0
-                          ? _seekAudio
-                          : null,
-                    ),
-                  ),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        _formatDuration(_audioPosition),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                        ),
-                      ),
-                      Text(
-                        _audioDuration > Duration.zero
-                            ? _formatDuration(_audioDuration)
-                            : _item.duration,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
   }
+
 
   // INFORMASI SINGKAT
   Widget _buildQuickInfo() {
