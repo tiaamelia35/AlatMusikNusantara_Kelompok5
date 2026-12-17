@@ -1,6 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import '../data/dummy_data.dart';
+import '../data/favorite_manager.dart';
 import '../models/instrument_model.dart';
 import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
@@ -121,7 +122,7 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
     }
   }
 
-  void _removeFavorite(InstrumentModel item) {
+  void _removeFavorite(InstrumentModel item) async {
     if (_playingInstrument?.id == item.id) {
       _audioPlayer.stop();
       _playingInstrument = null;
@@ -131,6 +132,7 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
     setState(() {
       item.isFavorite = false;
     });
+    await FavoriteManager().saveUserFavorites();
     widget.onFavoriteChanged?.call();
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -142,10 +144,11 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
         action: SnackBarAction(
           label: 'Batal',
           textColor: const Color(0xFFBCEECF),
-          onPressed: () {
+          onPressed: () async {
             setState(() {
               item.isFavorite = true;
             });
+            await FavoriteManager().saveUserFavorites();
             widget.onFavoriteChanged?.call();
           },
         ),

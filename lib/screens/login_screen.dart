@@ -1,9 +1,9 @@
 
 import 'package:flutter/material.dart';
+import '../data/favorite_manager.dart';
 import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
 import '../main.dart';
-import '../data/dummy_data.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -30,13 +30,6 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-
-  void _resetFavorites() {
-    for (final item in DummyData.instruments) {
-      item.isFavorite = false;
-    }
-  }
-
   void _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -44,16 +37,17 @@ class _LoginScreenState extends State<LoginScreen> {
       _isLoading = true;
     });
 
-    await Future.delayed(const Duration(milliseconds: 600));
+    await Future.delayed(const Duration(milliseconds: 400));
 
     if (!mounted) return;
-
-    _resetFavorites();
 
     // Simpan username dan email ke profil.
     UserProfile().name = _usernameController.text.trim();
     UserProfile().email = _emailController.text.trim();
     UserProfile().notifyProfileChanged();
+
+    // Memuat favorit yang tersimpan khusus untuk akun pengguna ini
+    await FavoriteManager().loadUserFavorites();
 
     setState(() {
       _isLoading = false;
@@ -61,7 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Berhasil masuk ke Nada Nusantara!'),
+        content: Text('Selamat datang kembali, ${UserProfile().name}!'),
         behavior: SnackBarBehavior.floating,
         backgroundColor: NadaColors.primary,
         duration: const Duration(seconds: 2),
@@ -75,15 +69,17 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _handleGuestLogin() {
-    _resetFavorites();
-
+  void _handleGuestLogin() async {
     // Profil tetap kosong saat masuk sebagai tamu.
     UserProfile().name = '';
     UserProfile().email = '';
     UserProfile().bio = '';
     UserProfile().imageBytes = null;
     UserProfile().notifyProfileChanged();
+
+    await FavoriteManager().loadUserFavorites();
+
+    if (!mounted) return;
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -263,7 +259,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: () {
+                onPressed: () async {
                   final name = regNameController.text.trim();
                   final email = regEmailController.text.trim();
                   final password = regPassController.text;
@@ -305,12 +301,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     return;
                   }
 
-                  _resetFavorites();
-
                   UserProfile().name = name;
                   UserProfile().email = email;
                   UserProfile().notifyProfileChanged();
 
+                  await FavoriteManager().loadUserFavorites();
+
+                  if (!mounted) return;
                   Navigator.pop(ctx);
 
                   Navigator.of(context).pushReplacement(

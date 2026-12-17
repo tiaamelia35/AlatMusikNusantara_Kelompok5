@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'data/favorite_manager.dart';
 import 'screens/favorite_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
@@ -6,7 +7,9 @@ import 'screens/search_screen.dart';
 import 'theme/nada_theme.dart';
 import 'screens/login_screen.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await FavoriteManager().loadUserFavorites();
   runApp(const NadaNusantaraApp());
 }
 

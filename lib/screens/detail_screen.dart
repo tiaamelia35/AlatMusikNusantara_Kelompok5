@@ -3,6 +3,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../data/dummy_data.dart';
+import '../data/favorite_manager.dart';
 import '../models/instrument_model.dart';
 import '../theme/nada_theme.dart';
 
@@ -225,10 +226,9 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   // Mengubah status favorit.
-  void _toggleFavorite() {
-    setState(() {
-      _item.isFavorite = !_item.isFavorite;
-    });
+  void _toggleFavorite() async {
+    await FavoriteManager().toggleFavorite(_item);
+    setState(() {});
 
     widget.onFavoriteChanged?.call();
 

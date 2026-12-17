@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/dummy_data.dart';
+import '../data/favorite_manager.dart';
 import '../models/instrument_model.dart';
 import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
@@ -144,10 +145,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   // Mengatur favorit.
-  void _toggleFavorite(InstrumentModel item) {
-    setState(() {
-      item.isFavorite = !item.isFavorite;
-    });
+  void _toggleFavorite(InstrumentModel item) async {
+    await FavoriteManager().toggleFavorite(item);
+    setState(() {});
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

@@ -1,6 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import '../data/dummy_data.dart';
+import '../data/favorite_manager.dart';
 import '../models/instrument_model.dart';
 import '../models/user_profile.dart';
 import '../theme/nada_theme.dart';
@@ -187,10 +188,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _toggleFavorite(InstrumentModel item) {
+  void _toggleFavorite(InstrumentModel item) async {
+    await FavoriteManager().toggleFavorite(item);
     setState(() {
-      item.isFavorite = !item.isFavorite;
-
       if (item.isFavorite) {
         _featuredId = item.id;
       } else if (_featuredId == item.id) {
