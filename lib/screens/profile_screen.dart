@@ -75,8 +75,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
   }
 
-  // Menyimpan hasil foto sebagai bytes agar bisa ditampilkan
-  // dengan Image.memory, termasuk saat aplikasi dijalankan di Web.
   Future<void> _updateProfileImage(XFile image) async {
     try {
       final Uint8List bytes = await image.readAsBytes();
@@ -100,7 +98,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  // Mengambil foto dari kamera atau galeri.
+
   Future<void> _pickProfileImage(ImageSource source) async {
     try {
       final XFile? image = await _imagePicker.pickImage(
@@ -142,7 +140,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  // Pilihan kamera, galeri, dan hapus foto.
   Future<void> _showPhotoOptions() async {
     await showModalBottomSheet<void>(
       context: context,

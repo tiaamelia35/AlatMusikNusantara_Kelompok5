@@ -11,8 +11,8 @@ class MaterialPart {
 class InstrumentModel {
   final String id;
   final String name;
-  final String category; // e.g. IDIOFON (GETAR/GOYANG)
-  final String organologyType; // Pukul, Petik, Tiup
+  final String category;
+  final String organologyType;
   final String province;
   final String description;
   final String imageUrl;

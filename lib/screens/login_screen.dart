@@ -30,7 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  // Mengosongkan semua favorit dari sesi sebelumnya.
+
   void _resetFavorites() {
     for (final item in DummyData.instruments) {
       item.isFavorite = false;
